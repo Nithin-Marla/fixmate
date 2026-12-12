@@ -17,6 +17,10 @@
 		<java.version>17</java.version>
 	</properties>
 	<dependencies>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
 		<!-- Spring Boot Web: Provides REST API capabilities, Tomcat, and Spring MVC -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

@@ -38,7 +38,8 @@ public class ServicePartnerProfile {
 
     @ElementCollection
     @CollectionTable(name = "partner_skills", joinColumns = @JoinColumn(name = "profile_id"))
-    @Column(name = "skill")
+    @OrderColumn(name = "skill_index", nullable = false)
+    @Column(name = "skill", nullable = false)
     private List<String> skills;
 
     @Builder.Default
