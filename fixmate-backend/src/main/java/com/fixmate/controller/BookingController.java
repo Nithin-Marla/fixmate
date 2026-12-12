@@ -1,11 +1,13 @@
 package com.fixmate.controller;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.*;
 import com.fixmate.enums.BookingStatus;
 import com.fixmate.entity.User;
 import com.fixmate.response.ApiResponse;
 import com.fixmate.service.BookingService;
 import com.fixmate.service.PaymentService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -59,9 +61,9 @@ public class BookingController {
     public ResponseEntity<ApiResponse<BookingResponseDto>> updateBookingStatus(
             @PathVariable Long id,
             @AuthenticationPrincipal User user,
-            @RequestBody UpdateBookingStatusRequest request
+            @Valid @RequestBody UpdateBookingStatusRequest request
     ) {
-        BookingStatus status = BookingStatus.valueOf(request.getStatus());
+        BookingStatus status = request.status();
         BookingResponseDto updatedBooking = bookingService.updateBookingStatus(id, user, status);
         return ResponseEntity.ok(ApiResponse.success("Booking status updated successfully", updatedBooking));
     }
@@ -91,7 +93,7 @@ public class BookingController {
     public org.springframework.web.servlet.mvc.method.annotation.SseEmitter streamTrackingLocation(@PathVariable String streamId) {
         org.springframework.web.servlet.mvc.method.annotation.SseEmitter emitter = bookingService.getTrackingStream(streamId);
         if (emitter == null) {
-            throw new RuntimeException("Live stream not found or expired.");
+            throw new BadRequestException("Live stream not found or expired.");
         }
         return emitter;
     }
@@ -118,9 +120,10 @@ public class BookingController {
 
     @GetMapping("/{id}/payment")
     public ResponseEntity<ApiResponse<PaymentResponseDto>> getPayment(
-            @PathVariable Long id
+            @PathVariable Long id,
+            @AuthenticationPrincipal User user
     ) {
-        PaymentResponseDto payment = paymentService.getPaymentForBooking(id);
+        PaymentResponseDto payment = paymentService.getPaymentForBooking(id, user);
         return ResponseEntity.ok(ApiResponse.success("Payment details fetched", payment));
     }
 

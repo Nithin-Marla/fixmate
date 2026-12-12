@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.PaymentResponseDto;
 import com.fixmate.dto.ProcessPaymentRequest;
 import com.fixmate.entity.Booking;
@@ -14,6 +15,8 @@ import com.fixmate.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -35,16 +38,9 @@ public class PaymentService {
     /**
      * Process payment for a completed booking.
      */
+    @Transactional
     public PaymentResponseDto processPayment(User user, ProcessPaymentRequest request) {
-        Booking booking = bookingRepository.findById(request.getBookingId())
-                .orElseThrow(() -> new RuntimeException("Booking not found."));
-
-        boolean isCustomer = booking.getCustomer().getId().equals(user.getId());
-        boolean isPartner = booking.getPartner().getId().equals(user.getId());
-
-        if (!isCustomer && !isPartner && user.getRole() != Role.ROLE_ADMIN) {
-            throw new RuntimeException("You are not authorized to process this payment.");
-        }
+        Booking booking = requireAccessibleBooking(request.getBookingId(), user);
 
         // Check if payment already exists
         Optional<Payment> existing = paymentRepository.findByBookingId(booking.getId());
@@ -53,7 +49,7 @@ public class PaymentService {
         }
 
         if (booking.getStatus() != BookingStatus.COMPLETED && booking.getStatus() != BookingStatus.PENDING) {
-            throw new RuntimeException("Payment can only be processed for COMPLETED or PENDING bookings.");
+            throw new BadRequestException("Payment can only be processed for COMPLETED or PENDING bookings.");
         }
 
         // Calculate amounts
@@ -95,10 +91,23 @@ public class PaymentService {
     /**
      * Get payment details for a booking.
      */
-    public PaymentResponseDto getPaymentForBooking(Long bookingId) {
+    @Transactional(readOnly = true)
+    public PaymentResponseDto getPaymentForBooking(Long bookingId, User user) {
+        requireAccessibleBooking(bookingId, user);
         Payment payment = paymentRepository.findByBookingId(bookingId)
-                .orElseThrow(() -> new RuntimeException("Payment not found for this booking."));
+                .orElseThrow(() -> new BadRequestException("Payment not found for this booking."));
         return mapToDto(payment);
+    }
+
+    private Booking requireAccessibleBooking(Long bookingId, User user) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BadRequestException("Booking not found."));
+        if (user.getRole() != Role.ROLE_ADMIN
+                && !booking.getCustomer().getId().equals(user.getId())
+                && !booking.getPartner().getId().equals(user.getId())) {
+            throw new AccessDeniedException("Payment access denied.");
+        }
+        return booking;
     }
 
     private PaymentResponseDto mapToDto(Payment payment) {

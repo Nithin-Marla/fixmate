@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.KycSubmissionRequest;
 import com.fixmate.dto.PartnerLocationRequest;
 import com.fixmate.dto.PartnerProfileDto;
@@ -42,16 +43,16 @@ public class ServicePartnerService {
         verifyServicePartnerRole(user);
 
         ServicePartnerProfile profile = profileRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException("Partner profile not found. Create one first."));
+                .orElseThrow(() -> new BadRequestException("Partner profile not found. Create one first."));
 
         if (request.getLatitude() != null && request.getLongitude() != null) {
             Double lat = request.getLatitude();
             Double lon = request.getLongitude();
             if (lat < -90 || lat > 90) {
-                throw new RuntimeException("Invalid latitude: must be between -90 and 90.");
+                throw new BadRequestException("Invalid latitude: must be between -90 and 90.");
             }
             if (lon < -180 || lon > 180) {
-                throw new RuntimeException("Invalid longitude: must be between -180 and 180.");
+                throw new BadRequestException("Invalid longitude: must be between -180 and 180.");
             }
             profile.setCurrentLatitude(lat);
             profile.setCurrentLongitude(lon);
@@ -68,7 +69,7 @@ public class ServicePartnerService {
 
         if (request.getIsAvailable() != null) {
             if (request.getIsAvailable() && profile.getKycStatus() != KycStatus.APPROVED) {
-                throw new RuntimeException("Cannot go available. KYC must be APPROVED first.");
+                throw new BadRequestException("Cannot go available. KYC must be APPROVED first.");
             }
             profile.setAvailable(request.getIsAvailable());
         }
@@ -105,7 +106,7 @@ public class ServicePartnerService {
         profile.setAcceptsEmergency(request.isAcceptsEmergency());
         
         if (request.isAvailable() && profile.getKycStatus() != KycStatus.APPROVED) {
-            throw new RuntimeException("Cannot set availability to true. KYC must be APPROVED first.");
+            throw new BadRequestException("Cannot set availability to true. KYC must be APPROVED first.");
         }
         profile.setAvailable(request.isAvailable());
 
@@ -119,7 +120,7 @@ public class ServicePartnerService {
         verifyServicePartnerRole(user);
 
         ServicePartnerProfile profile = profileRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException("Partner profile not found. Please create one."));
+                .orElseThrow(() -> new BadRequestException("Partner profile not found. Please create one."));
         return mapToDto(profile);
     }
 
@@ -127,7 +128,7 @@ public class ServicePartnerService {
         verifyServicePartnerRole(user);
 
         ServicePartnerProfile profile = profileRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException("Partner profile not found. Create profile before KYC."));
+                .orElseThrow(() -> new BadRequestException("Partner profile not found. Create profile before KYC."));
 
         profile.setKycDocumentRef(request.getKycDocumentRef());
         // Resets to pending upon new document submission, unless demo mode is on
@@ -142,10 +143,10 @@ public class ServicePartnerService {
         verifyServicePartnerRole(user);
 
         ServicePartnerProfile profile = profileRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException("Partner profile not found."));
+                .orElseThrow(() -> new BadRequestException("Partner profile not found."));
 
         if (profile.getKycStatus() != KycStatus.APPROVED && isAvailable) {
-            throw new RuntimeException("Cannot set availability to true. KYC must be APPROVED first.");
+            throw new BadRequestException("Cannot set availability to true. KYC must be APPROVED first.");
         }
 
         profile.setAvailable(isAvailable);
@@ -158,10 +159,10 @@ public class ServicePartnerService {
         verifyServicePartnerRole(user);
 
         ServicePartnerProfile profile = profileRepository.findByUser(user)
-                .orElseThrow(() -> new RuntimeException("Partner profile not found."));
+                .orElseThrow(() -> new BadRequestException("Partner profile not found."));
 
         if (acceptsEmergency && profile.getKycStatus() != KycStatus.APPROVED) {
-            throw new RuntimeException("KYC must be approved to accept emergency requests.");
+            throw new BadRequestException("KYC must be approved to accept emergency requests.");
         }
 
         profile.setAcceptsEmergency(acceptsEmergency);
@@ -171,7 +172,7 @@ public class ServicePartnerService {
 
     private void verifyServicePartnerRole(User user) {
         if (user.getRole() != Role.ROLE_SERVICE_PARTNER) {
-            throw new RuntimeException("Access denied: User is not a Service Partner.");
+            throw new BadRequestException("Access denied: User is not a Service Partner.");
         }
     }
 

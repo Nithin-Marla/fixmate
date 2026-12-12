@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.CategoryDto;
 import com.fixmate.dto.CategoryRequest;
 import com.fixmate.entity.ServiceCategory;
@@ -42,7 +43,7 @@ public class CategoryService {
         verifyAdminRole(admin);
 
         ServiceCategory category = categoryRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Category not found"));
+                .orElseThrow(() -> new BadRequestException("Category not found"));
 
         category.setName(request.getName());
         category.setDescription(request.getDescription());
@@ -57,14 +58,14 @@ public class CategoryService {
         verifyAdminRole(admin);
 
         ServiceCategory category = categoryRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Category not found"));
+                .orElseThrow(() -> new BadRequestException("Category not found"));
 
         categoryRepository.delete(category);
     }
 
     private void verifyAdminRole(User user) {
         if (user.getRole() != Role.ROLE_ADMIN) {
-            throw new RuntimeException("Access denied: Only Admins can modify categories.");
+            throw new BadRequestException("Access denied: Only Admins can modify categories.");
         }
     }
 

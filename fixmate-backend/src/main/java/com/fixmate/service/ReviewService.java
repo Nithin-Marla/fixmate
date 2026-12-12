@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.PartnerProfileDetailsDto;
 import com.fixmate.dto.ReviewRequestDto;
 import com.fixmate.dto.ReviewResponseDto;
@@ -32,26 +33,26 @@ public class ReviewService {
 
     public ReviewResponseDto createReview(User customer, Long bookingId, ReviewRequestDto request) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can submit reviews.");
+            throw new BadRequestException("Only customers can submit reviews.");
         }
 
         if (request.getRating() < 1 || request.getRating() > 5) {
-            throw new RuntimeException("Rating must be between 1 and 5.");
+            throw new BadRequestException("Rating must be between 1 and 5.");
         }
 
         Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found."));
+                .orElseThrow(() -> new BadRequestException("Booking not found."));
 
         if (!booking.getCustomer().getId().equals(customer.getId())) {
-            throw new RuntimeException("You can only review your own bookings.");
+            throw new BadRequestException("You can only review your own bookings.");
         }
 
         if (booking.getStatus() != BookingStatus.COMPLETED) {
-            throw new RuntimeException("You can only review COMPLETED bookings.");
+            throw new BadRequestException("You can only review COMPLETED bookings.");
         }
 
         if (reviewRepository.existsByBooking(booking)) {
-            throw new RuntimeException("You have already reviewed this booking.");
+            throw new BadRequestException("You have already reviewed this booking.");
         }
 
         Review review = Review.builder()
@@ -71,7 +72,7 @@ public class ReviewService {
 
     public List<ReviewResponseDto> getPartnerReviews(Long partnerId) {
         User partner = userRepository.findById(partnerId)
-                .orElseThrow(() -> new RuntimeException("Partner not found."));
+                .orElseThrow(() -> new BadRequestException("Partner not found."));
 
         return reviewRepository.findByPartner(partner).stream()
                 .map(this::mapToDto)
@@ -88,10 +89,10 @@ public class ReviewService {
     public PartnerProfileDetailsDto getPartnerPublicProfile(Long userId, String categoryName,
                                                             Double latitude, Double longitude) {
         User partner = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("Partner not found."));
+                .orElseThrow(() -> new BadRequestException("Partner not found."));
 
         ServicePartnerProfile profile = partnerProfileRepository.findByUser(partner)
-                .orElseThrow(() -> new RuntimeException("Partner profile not found."));
+                .orElseThrow(() -> new BadRequestException("Partner profile not found."));
 
         // The category the customer searched for; fall back to the partner's
         // first registered skill if the search context is missing.
@@ -137,7 +138,7 @@ public class ReviewService {
 
     private void updateSmartServiceScore(User partner, Integer newRating) {
         ServicePartnerProfile profile = partnerProfileRepository.findByUser(partner)
-                .orElseThrow(() -> new RuntimeException("Partner profile not found for scoring update."));
+                .orElseThrow(() -> new BadRequestException("Partner profile not found for scoring update."));
 
         int currentTotal = profile.getTotalReviews();
         double currentScore = profile.getSmartServiceScore();

@@ -1,6 +1,8 @@
 package com.fixmate.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fixmate.enums.Role;
+import lombok.ToString;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -35,6 +37,8 @@ public class User implements UserDetails {
     private String email;
 
     @Column(nullable = false)
+    @JsonIgnore
+    @ToString.Exclude
     private String password;
 
     @Column(nullable = false)

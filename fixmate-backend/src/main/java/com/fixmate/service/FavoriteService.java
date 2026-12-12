@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.FavoriteDto;
 import com.fixmate.entity.Favorite;
 import com.fixmate.entity.ServicePartnerProfile;
@@ -24,18 +25,18 @@ public class FavoriteService {
 
     public FavoriteDto addFavorite(User customer, Long partnerId) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can add favorites.");
+            throw new BadRequestException("Only customers can add favorites.");
         }
 
         User partner = userRepository.findById(partnerId)
-                .orElseThrow(() -> new RuntimeException("Partner not found."));
+                .orElseThrow(() -> new BadRequestException("Partner not found."));
 
         if (partner.getRole() != Role.ROLE_SERVICE_PARTNER) {
-            throw new RuntimeException("Selected user is not a service partner.");
+            throw new BadRequestException("Selected user is not a service partner.");
         }
 
         if (favoriteRepository.existsByCustomerIdAndPartnerId(customer.getId(), partnerId)) {
-            throw new RuntimeException("Partner is already in your favorites.");
+            throw new BadRequestException("Partner is already in your favorites.");
         }
 
         Favorite fav = Favorite.builder()
@@ -49,14 +50,14 @@ public class FavoriteService {
 
     public void removeFavorite(User customer, Long partnerId) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can manage favorites.");
+            throw new BadRequestException("Only customers can manage favorites.");
         }
         favoriteRepository.deleteByCustomerIdAndPartnerId(customer.getId(), partnerId);
     }
 
     public List<FavoriteDto> getFavorites(User customer) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can view favorites.");
+            throw new BadRequestException("Only customers can view favorites.");
         }
         return favoriteRepository.findByCustomerIdOrderByCreatedAtDesc(customer.getId()).stream()
                 .map(fav -> mapToDto(fav, customer))

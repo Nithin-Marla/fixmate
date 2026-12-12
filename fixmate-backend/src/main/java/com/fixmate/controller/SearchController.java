@@ -1,5 +1,6 @@
 package com.fixmate.controller;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.LiveNearbyStreamRequest;
 import com.fixmate.dto.NearbyPartnerDto;
 import com.fixmate.dto.PartnerSearchResultDto;
@@ -61,7 +62,7 @@ public class SearchController {
             @RequestBody LiveNearbyStreamRequest request
     ) {
         if (request.getCategoryId() == null || request.getLatitude() == null || request.getLongitude() == null) {
-            throw new RuntimeException("categoryId, latitude and longitude are required to open a live stream.");
+            throw new BadRequestException("categoryId, latitude and longitude are required to open a live stream.");
         }
         String ticket = liveNearbyService.createStream(
                 request.getCategoryId(), request.getLatitude(), request.getLongitude(), request.getRadiusKm());
@@ -83,7 +84,7 @@ public class SearchController {
     public SseEmitter streamNearbyPartners(@PathVariable String streamId) {
         SseEmitter emitter = liveNearbyService.getEmitter(streamId);
         if (emitter == null) {
-            throw new RuntimeException("Live stream not found or expired. Run a new nearby search.");
+            throw new BadRequestException("Live stream not found or expired. Run a new nearby search.");
         }
         liveNearbyService.sendInitialSnapshot(streamId);
         return emitter;

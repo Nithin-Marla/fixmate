@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.PartnerEarningsDto;
 import com.fixmate.entity.Booking;
 import com.fixmate.entity.Payment;
@@ -32,7 +33,7 @@ public class PartnerEarningsService {
 
     public PartnerEarningsDto getEarnings(User partner) {
         if (partner.getRole() != Role.ROLE_SERVICE_PARTNER) {
-            throw new RuntimeException("Only service partners can view earnings.");
+            throw new BadRequestException("Only service partners can view earnings.");
         }
 
         Double totalEarnings = paymentRepository.sumEarningsByPartner(partner);

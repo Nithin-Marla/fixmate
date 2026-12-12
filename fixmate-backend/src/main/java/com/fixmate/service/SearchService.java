@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.NearbyPartnerDto;
 import com.fixmate.dto.PartnerSearchResultDto;
 import com.fixmate.entity.ServiceCategory;
@@ -93,11 +94,11 @@ public class SearchService {
      */
     public NearbySearchResult findNearbyPartners(Long categoryId, Double latitude, Double longitude, Double requestedRadiusKm) {
         if (latitude == null || longitude == null) {
-            throw new RuntimeException("Customer location is required for nearby partner search.");
+            throw new BadRequestException("Customer location is required for nearby partner search.");
         }
 
         ServiceCategory category = categoryRepository.findById(categoryId)
-                .orElseThrow(() -> new RuntimeException("Service category not found."));
+                .orElseThrow(() -> new BadRequestException("Service category not found."));
 
         List<Candidate> candidates = profileRepository.findEligibleNearbyPartnersBySkill(
                         category.getName(), LocalDateTime.now().minusMinutes(staleLocationMinutes))

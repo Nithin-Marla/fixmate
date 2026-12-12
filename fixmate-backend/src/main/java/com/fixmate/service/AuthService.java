@@ -1,17 +1,18 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.AuthenticationRequest;
 import com.fixmate.dto.AuthenticationResponse;
 import com.fixmate.dto.DeleteAccountRequest;
 import com.fixmate.dto.RegisterRequest;
 import com.fixmate.dto.UpdateEmailRequest;
 import com.fixmate.entity.User;
+import com.fixmate.enums.Role;
 import com.fixmate.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,10 @@ public class AuthService {
         // ── Business-level validation ────────────────────────────────────────
         List<String> errors = new ArrayList<>();
 
+        if (request.getRole() != Role.ROLE_CUSTOMER && request.getRole() != Role.ROLE_SERVICE_PARTNER) {
+            errors.add("Choose a customer or service partner account.");
+        }
+
         // Gmail-only
         if (request.getEmail() == null || !request.getEmail().toLowerCase().endsWith("@gmail.com")) {
             errors.add("Please enter a valid Gmail address (example@gmail.com).");
@@ -49,16 +54,16 @@ public class AuthService {
         }
 
         if (!errors.isEmpty()) {
-            throw new RuntimeException(String.join(" ", errors));
+            throw new BadRequestException(String.join(" ", errors));
         }
 
         // ── Duplicate check ──────────────────────────────────────────────────
         if (repository.findByEmail(request.getEmail()).isPresent()) {
-            throw new RuntimeException("An account with this email already exists.");
+            throw new BadRequestException("An account with this email already exists.");
         }
         if (request.getPhone() != null && !request.getPhone().isBlank() &&
                 repository.findByPhone(request.getPhone().trim()).isPresent()) {
-            throw new RuntimeException("An account with this phone number already exists.");
+            throw new BadRequestException("An account with this phone number already exists.");
         }
 
         var user = User.builder()
@@ -91,7 +96,7 @@ public class AuthService {
                 new BadCredentialsException("Invalid email or password"));
 
         // ── Verify password (BCrypt) ───────────────────────────────────────
-        if (!passwordEncoder.matches(rawPassword, user.getPassword())) {
+        if (!passwordEncoder.matches(rawPassword, user.getPassword()) || !user.isEnabled()) {
             throw new BadCredentialsException("Invalid email or password");
         }
 
@@ -118,24 +123,24 @@ public class AuthService {
 
         // 1. Validate input
         if (newEmail == null || newEmail.isBlank()) {
-            throw new RuntimeException("Email is required.");
+            throw new BadRequestException("Email is required.");
         }
 
         newEmail = newEmail.trim().toLowerCase();
 
         // 2. Gmail-only format check
         if (!newEmail.endsWith("@gmail.com")) {
-            throw new RuntimeException("Please enter a valid Gmail address.");
+            throw new BadRequestException("Please enter a valid Gmail address.");
         }
 
         // 3. Must be different from current email
         if (newEmail.equalsIgnoreCase(user.getEmail())) {
-            throw new RuntimeException("This is already your current email address.");
+            throw new BadRequestException("This is already your current email address.");
         }
 
         // 4. Uniqueness check
         if (repository.findByEmail(newEmail).isPresent()) {
-            throw new RuntimeException("This email is already registered.");
+            throw new BadRequestException("This email is already registered.");
         }
 
         // 5. Update in database
@@ -160,32 +165,23 @@ public class AuthService {
 
         // 1. Validate inputs
         if (request.getEmail() == null || request.getEmail().isBlank()) {
-            throw new RuntimeException("Please enter your email address.");
+            throw new BadRequestException("Please enter your email address.");
         }
         if (request.getPassword() == null || request.getPassword().isBlank()) {
-            throw new RuntimeException("Please enter your password.");
+            throw new BadRequestException("Please enter your password.");
         }
 
         // 2. Email must match authenticated user
         if (!request.getEmail().trim().equalsIgnoreCase(user.getEmail())) {
-            throw new RuntimeException("Email does not match the logged-in account.");
+            throw new BadRequestException("Email does not match the logged-in account.");
         }
 
         // 3. Password must be correct
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Incorrect password.");
+            throw new BadRequestException("Incorrect password.");
         }
 
-        // 4. Delete dependent records (order matters for FK constraints)
-        //    - Addresses cascade-deleted via User's @OneToMany orphanRemoval
-        //    - Reviews referencing this user (as customer or partner)
-        //    - Bookings referencing this user (as customer or partner)
-        //    - Notifications for this user
-        //    - Warranties for this user
-        //    - Service partner profile for this user
         repository.deleteUserDependents(user.getId());
-
-        // 5. Delete the user (cascade handles addresses)
         repository.delete(user);
     }
 

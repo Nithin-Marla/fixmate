@@ -1,6 +1,9 @@
 package com.fixmate.config;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -25,14 +28,17 @@ public class SecurityConfig {
             .csrf(AbstractHttpConfigurer::disable)
             .authorizeHttpRequests(auth -> auth
                 // Public: login, register
-                .requestMatchers("/api/v1/auth/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/authenticate").permitAll()
                 // Public: SSE ticket GET (unguessable stream id is the credential)
-                .requestMatchers("/api/v1/search/nearby/stream/*").permitAll()
-                .requestMatchers("/api/v1/bookings/tracking/stream/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/search/nearby/stream/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/bookings/tracking/stream/*").permitAll()
                 // Protect admin endpoints
                 .requestMatchers("/api/v1/admin/**").hasAuthority("ROLE_ADMIN")
                 // All other /api/v1/** routes require a valid JWT
                 .anyRequest().authenticated()
+            )
+            .exceptionHandling(errors -> errors
+                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
             )
             .sessionManagement(sess -> sess
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)

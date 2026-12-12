@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.AddressDto;
 import com.fixmate.entity.Address;
 import com.fixmate.entity.User;
@@ -47,10 +48,10 @@ public class AddressService {
 
     public AddressDto updateAddress(Long addressId, User currentUser, AddressDto request) {
         Address address = addressRepository.findById(addressId)
-                .orElseThrow(() -> new RuntimeException("Address not found"));
+                .orElseThrow(() -> new BadRequestException("Address not found"));
 
         if (!address.getUser().getId().equals(currentUser.getId())) {
-            throw new RuntimeException("Unauthorized to update this address");
+            throw new BadRequestException("Unauthorized to update this address");
         }
 
         if (request.isDefault() && !address.isDefault()) {
@@ -73,10 +74,10 @@ public class AddressService {
 
     public void deleteAddress(Long addressId, User currentUser) {
         Address address = addressRepository.findById(addressId)
-                .orElseThrow(() -> new RuntimeException("Address not found"));
+                .orElseThrow(() -> new BadRequestException("Address not found"));
 
         if (!address.getUser().getId().equals(currentUser.getId())) {
-            throw new RuntimeException("Unauthorized to delete this address");
+            throw new BadRequestException("Unauthorized to delete this address");
         }
         address.setDeleted(true);
         address.setDefault(false);

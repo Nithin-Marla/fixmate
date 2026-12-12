@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.*;
 import com.fixmate.entity.*;
 import com.fixmate.enums.BookingStatus;
@@ -38,24 +39,24 @@ public class BookingService {
 
     public BookingResponseDto createBooking(User customer, BookingRequestDto request) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can create bookings.");
+            throw new BadRequestException("Only customers can create bookings.");
         }
 
         if (request.getScheduledDate() == null || request.getScheduledDate().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("Scheduled date must be in the future.");
+            throw new BadRequestException("Scheduled date must be in the future.");
         }
 
         User partner = userRepository.findById(request.getPartnerId())
-                .orElseThrow(() -> new RuntimeException("Partner not found."));
+                .orElseThrow(() -> new BadRequestException("Partner not found."));
 
         ServiceCategory category = categoryRepository.findById(request.getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Service category not found."));
+                .orElseThrow(() -> new BadRequestException("Service category not found."));
 
         Address address = addressRepository.findById(request.getAddressId())
-                .orElseThrow(() -> new RuntimeException("Address not found."));
+                .orElseThrow(() -> new BadRequestException("Address not found."));
 
         if (!address.getUser().getId().equals(customer.getId())) {
-            throw new RuntimeException("Address does not belong to the customer.");
+            throw new BadRequestException("Address does not belong to the customer.");
         }
 
         ServicePartnerProfile partnerProfile = verifyPartnerEligible(partner, category);
@@ -105,7 +106,7 @@ public class BookingService {
 
     public List<BookingResponseDto> getCustomerBookings(User customer) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can access their booking history here.");
+            throw new BadRequestException("Only customers can access their booking history here.");
         }
         return bookingRepository.findByCustomer(customer).stream()
                 .map(this::mapToDto)
@@ -114,7 +115,7 @@ public class BookingService {
 
     public List<BookingResponseDto> getPartnerBookings(User partner) {
         if (partner.getRole() != Role.ROLE_SERVICE_PARTNER) {
-            throw new RuntimeException("Only service partners can access their assigned bookings here.");
+            throw new BadRequestException("Only service partners can access their assigned bookings here.");
         }
         return bookingRepository.findByPartner(partner).stream()
                 .map(this::mapToDto)
@@ -128,13 +129,13 @@ public class BookingService {
      */
     public BookingResponseDto updateBookingStatus(Long bookingId, User user, BookingStatus newStatus) {
         Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
+                .orElseThrow(() -> new BadRequestException("Booking not found"));
 
         boolean isCustomer = booking.getCustomer().getId().equals(user.getId());
         boolean isPartner = booking.getPartner().getId().equals(user.getId());
 
         if (!isCustomer && !isPartner) {
-            throw new RuntimeException("You are not authorized to update this booking.");
+            throw new BadRequestException("You are not authorized to update this booking.");
         }
 
         validateStatusTransition(booking.getStatus(), newStatus, isCustomer);
@@ -181,17 +182,17 @@ public class BookingService {
      */
     public BookingResponseDto cancelBooking(Long bookingId, User user, CancelBookingRequest request) {
         Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
+                .orElseThrow(() -> new BadRequestException("Booking not found"));
 
         boolean isCustomer = booking.getCustomer().getId().equals(user.getId());
         boolean isPartner = booking.getPartner().getId().equals(user.getId());
 
         if (!isCustomer && !isPartner) {
-            throw new RuntimeException("You are not authorized to cancel this booking.");
+            throw new BadRequestException("You are not authorized to cancel this booking.");
         }
 
         if (booking.getStatus() == BookingStatus.COMPLETED || booking.getStatus() == BookingStatus.CANCELLED) {
-            throw new RuntimeException("Cannot cancel a " + booking.getStatus().name() + " booking.");
+            throw new BadRequestException("Cannot cancel a " + booking.getStatus().name() + " booking.");
         }
 
         booking.setStatus(BookingStatus.CANCELLED);
@@ -225,21 +226,21 @@ public class BookingService {
      */
     public BookingResponseDto rescheduleBooking(Long bookingId, User user, RescheduleBookingRequest request) {
         Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
+                .orElseThrow(() -> new BadRequestException("Booking not found"));
 
         boolean isCustomer = booking.getCustomer().getId().equals(user.getId());
         boolean isPartner = booking.getPartner().getId().equals(user.getId());
 
         if (!isCustomer && !isPartner) {
-            throw new RuntimeException("You are not authorized to reschedule this booking.");
+            throw new BadRequestException("You are not authorized to reschedule this booking.");
         }
 
         if (booking.getStatus() != BookingStatus.PENDING && booking.getStatus() != BookingStatus.ACCEPTED) {
-            throw new RuntimeException("Can only reschedule PENDING or ACCEPTED bookings.");
+            throw new BadRequestException("Can only reschedule PENDING or ACCEPTED bookings.");
         }
 
         if (request.getNewScheduledDate() == null || request.getNewScheduledDate().isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("New scheduled date must be in the future.");
+            throw new BadRequestException("New scheduled date must be in the future.");
         }
 
         booking.setScheduledDate(request.getNewScheduledDate());
@@ -268,10 +269,10 @@ public class BookingService {
     private void validateStatusTransition(BookingStatus current, BookingStatus next, boolean isCustomer) {
         if (isCustomer) {
             if (next != BookingStatus.CANCELLED) {
-                throw new RuntimeException("Customers can only CANCEL a booking.");
+                throw new BadRequestException("Customers can only CANCEL a booking.");
             }
             if (current == BookingStatus.COMPLETED || current == BookingStatus.CANCELLED) {
-                throw new RuntimeException("Cannot cancel a " + current.name() + " booking.");
+                throw new BadRequestException("Cannot cancel a " + current.name() + " booking.");
             }
             return;
         }
@@ -290,7 +291,7 @@ public class BookingService {
         };
 
         if (!valid) {
-            throw new RuntimeException(
+            throw new BadRequestException(
                     "Cannot transition from " + current.name() + " to " + next.name());
         }
     }
@@ -298,29 +299,29 @@ public class BookingService {
     private double resolveCustomerCoordinate(Double liveCoordinate, Double addressCoordinate, String axis) {
         if (liveCoordinate != null) return liveCoordinate;
         if (addressCoordinate != null) return addressCoordinate;
-        throw new RuntimeException("Customer location (" + axis + ") is required for booking.");
+        throw new BadRequestException("Customer location (" + axis + ") is required for booking.");
     }
 
     private ServicePartnerProfile verifyPartnerEligible(User partner, ServiceCategory category) {
         if (partner.getRole() != Role.ROLE_SERVICE_PARTNER) {
-            throw new RuntimeException("Selected user is not a service partner.");
+            throw new BadRequestException("Selected user is not a service partner.");
         }
         ServicePartnerProfile profile = partnerProfileRepository.findByUser(partner)
-                .orElseThrow(() -> new RuntimeException("Partner profile not found."));
+                .orElseThrow(() -> new BadRequestException("Partner profile not found."));
         if (profile.getKycStatus() != KycStatus.APPROVED) {
-            throw new RuntimeException("Partner KYC is not approved.");
+            throw new BadRequestException("Partner KYC is not approved.");
         }
         if (!profile.isOnline()) {
-            throw new RuntimeException("Partner is currently offline and cannot accept bookings.");
+            throw new BadRequestException("Partner is currently offline and cannot accept bookings.");
         }
         if (!profile.isAvailable()) {
-            throw new RuntimeException("Partner has marked themselves unavailable.");
+            throw new BadRequestException("Partner has marked themselves unavailable.");
         }
         if (profile.getCurrentLatitude() == null || profile.getCurrentLongitude() == null) {
-            throw new RuntimeException("Partner location is unavailable.");
+            throw new BadRequestException("Partner location is unavailable.");
         }
         if (profile.getSkills() == null || !profile.getSkills().contains(category.getName())) {
-            throw new RuntimeException("Partner does not provide the requested service category.");
+            throw new BadRequestException("Partner does not provide the requested service category.");
         }
         return profile;
     }
@@ -365,17 +366,17 @@ public class BookingService {
 
     public BookingResponseDto createEmergencyBooking(User customer, EmergencyBookingRequestDto request) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can create emergency bookings.");
+            throw new BadRequestException("Only customers can create emergency bookings.");
         }
 
         ServiceCategory category = categoryRepository.findById(request.getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Service category not found."));
+                .orElseThrow(() -> new BadRequestException("Service category not found."));
 
         Address address = addressRepository.findById(request.getAddressId())
-                .orElseThrow(() -> new RuntimeException("Address not found."));
+                .orElseThrow(() -> new BadRequestException("Address not found."));
 
         if (!address.getUser().getId().equals(customer.getId())) {
-            throw new RuntimeException("Address does not belong to the customer.");
+            throw new BadRequestException("Address does not belong to the customer.");
         }
 
         double customerLat = resolveCustomerCoordinate(
@@ -385,7 +386,7 @@ public class BookingService {
 
         ServicePartnerProfile nearestPartner = searchService.findNearestActivePartner(
                         category.getName(), customerLat, customerLon, emergencyMaxRadiusKm)
-                .orElseThrow(() -> new RuntimeException(
+                .orElseThrow(() -> new BadRequestException(
                         "No nearby service partners available for " + category.getName()
                                 + " within " + Math.round(emergencyMaxRadiusKm) + " km. Please try again later."));
 
@@ -426,19 +427,19 @@ public class BookingService {
 
     public BookingResponseDto updateBookingLocation(Long id, User partner, BookingLocationUpdateRequest request) {
         Booking booking = bookingRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Booking not found."));
+                .orElseThrow(() -> new BadRequestException("Booking not found."));
         
         if (!booking.getPartner().getId().equals(partner.getId())) {
-            throw new RuntimeException("You are not authorized to update location for this booking.");
+            throw new BadRequestException("You are not authorized to update location for this booking.");
         }
         
         if (booking.getStatus() != BookingStatus.ACCEPTED && booking.getStatus() != BookingStatus.ON_WAY) {
-            throw new RuntimeException("Location updates are only allowed when the booking is accepted or on the way.");
+            throw new BadRequestException("Location updates are only allowed when the booking is accepted or on the way.");
         }
         
         if (request.getLatitude() < -90 || request.getLatitude() > 90 || 
             request.getLongitude() < -180 || request.getLongitude() > 180) {
-            throw new RuntimeException("Invalid coordinates.");
+            throw new BadRequestException("Invalid coordinates.");
         }
         
         booking.setPartnerLatitude(request.getLatitude());
@@ -454,14 +455,14 @@ public class BookingService {
 
     public String createTrackingStream(Long bookingId, User user) {
         Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found."));
+                .orElseThrow(() -> new BadRequestException("Booking not found."));
                 
         if (!booking.getCustomer().getId().equals(user.getId()) && !booking.getPartner().getId().equals(user.getId())) {
-            throw new RuntimeException("Not authorized to track this booking.");
+            throw new BadRequestException("Not authorized to track this booking.");
         }
         
         if (booking.getStatus() == BookingStatus.COMPLETED || booking.getStatus() == BookingStatus.CANCELLED) {
-            throw new RuntimeException("Cannot track completed or cancelled bookings.");
+            throw new BadRequestException("Cannot track completed or cancelled bookings.");
         }
         
         return liveTrackingService.createStream(bookingId);

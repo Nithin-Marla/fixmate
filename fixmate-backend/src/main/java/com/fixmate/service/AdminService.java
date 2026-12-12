@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.*;
 import com.fixmate.entity.ServicePartnerProfile;
 import com.fixmate.entity.User;
@@ -11,6 +12,7 @@ import com.fixmate.repository.ServicePartnerProfileRepository;
 import com.fixmate.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -26,7 +28,7 @@ public class AdminService {
 
     public AdminDashboardDto getDashboardAnalytics(User admin) {
         if (admin.getRole() != Role.ROLE_ADMIN) {
-            throw new RuntimeException("Access Denied: Only administrators can view the dashboard.");
+            throw new BadRequestException("Access Denied: Only administrators can view the dashboard.");
         }
 
         long totalCustomers = userRepository.countByRole(Role.ROLE_CUSTOMER);
@@ -53,14 +55,14 @@ public class AdminService {
 
     public PartnerProfileDto reviewKyc(User admin, Long profileId, KycStatus status) {
         if (admin.getRole() != Role.ROLE_ADMIN) {
-            throw new RuntimeException("Access Denied: Only administrators can review KYC.");
+            throw new BadRequestException("Access Denied: Only administrators can review KYC.");
         }
         if (status != KycStatus.APPROVED && status != KycStatus.REJECTED) {
-            throw new RuntimeException("Invalid KYC review status. Use APPROVED or REJECTED.");
+            throw new BadRequestException("Invalid KYC review status. Use APPROVED or REJECTED.");
         }
 
         ServicePartnerProfile profile = partnerProfileRepository.findById(profileId)
-                .orElseThrow(() -> new RuntimeException("Partner profile not found."));
+                .orElseThrow(() -> new BadRequestException("Partner profile not found."));
 
         profile.setKycStatus(status);
         if (status == KycStatus.REJECTED) {
@@ -146,12 +148,13 @@ public class AdminService {
     /**
      * Toggle user active/suspend status.
      */
+    @Transactional
     public AdminUserDto toggleUserStatus(User admin, Long userId, boolean active) {
         if (admin.getRole() != Role.ROLE_ADMIN) {
-            throw new RuntimeException("Access Denied");
+            throw new BadRequestException("Access Denied");
         }
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BadRequestException("User not found"));
         
         user.setActive(active);
         
@@ -174,23 +177,25 @@ public class AdminService {
     /**
      * Get recent audit logs.
      */
-    public List<com.fixmate.entity.AuditLog> getAuditLogs(int page, int size) {
-        return auditLogService.getRecentLogs(page, size).getContent();
+    @Transactional(readOnly = true)
+    public List<AuditLogDto> getAuditLogs(int page, int size) {
+        return auditLogService.getRecentLogs(page, size).map(AuditLogDto::from).getContent();
     }
 
     /**
      * Delete a user and all their related data.
      */
+    @Transactional
     public void deleteUser(User admin, Long userId) {
         if (admin.getRole() != Role.ROLE_ADMIN) {
-            throw new RuntimeException("Access Denied: Only administrators can delete users.");
+            throw new BadRequestException("Access Denied: Only administrators can delete users.");
         }
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new BadRequestException("User not found"));
         
         // Prevent admin from deleting themselves
         if (user.getId().equals(admin.getId())) {
-            throw new RuntimeException("Cannot delete your own admin account.");
+            throw new BadRequestException("Cannot delete your own admin account.");
         }
         
         // Log the deletion before removing

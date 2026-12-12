@@ -49,7 +49,11 @@
 			<optional>true</optional>
 		</dependency>
 
-		<!-- Spring Boot Test: Provides testing tools (JUnit 5, Mockito) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 		<!-- Spring Security: Provides authentication and authorization -->
 		<!-- Spring Cloud Eureka Client -->
 		<dependency>

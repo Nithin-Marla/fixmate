@@ -1,12 +1,6 @@
 package com.fixmate.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import com.fixmate.enums.BookingStatus;
+import jakarta.validation.constraints.NotNull;
 
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
-public class UpdateBookingStatusRequest {
-    private String status;
-}
+public record UpdateBookingStatusRequest(@NotNull BookingStatus status) {}

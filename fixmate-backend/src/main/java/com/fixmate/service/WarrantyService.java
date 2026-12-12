@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.WarrantyRequestDto;
 import com.fixmate.dto.WarrantyResponseDto;
 import com.fixmate.entity.User;
@@ -20,7 +21,7 @@ public class WarrantyService {
 
     public WarrantyResponseDto addWarranty(User customer, WarrantyRequestDto request) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can use the Warranty Locker.");
+            throw new BadRequestException("Only customers can use the Warranty Locker.");
         }
 
         Warranty warranty = Warranty.builder()
@@ -38,7 +39,7 @@ public class WarrantyService {
 
     public List<WarrantyResponseDto> getCustomerWarranties(User customer) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can view the Warranty Locker.");
+            throw new BadRequestException("Only customers can view the Warranty Locker.");
         }
 
         return warrantyRepository.findByCustomer(customer).stream()
@@ -48,10 +49,10 @@ public class WarrantyService {
 
     public void deleteWarranty(Long warrantyId, User customer) {
         Warranty warranty = warrantyRepository.findById(warrantyId)
-                .orElseThrow(() -> new RuntimeException("Warranty not found."));
+                .orElseThrow(() -> new BadRequestException("Warranty not found."));
 
         if (!warranty.getCustomer().getId().equals(customer.getId())) {
-            throw new RuntimeException("You can only delete your own warranties.");
+            throw new BadRequestException("You can only delete your own warranties.");
         }
 
         warrantyRepository.delete(warranty);

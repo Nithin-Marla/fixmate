@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.BookingResponseDto;
 import com.fixmate.entity.Booking;
 import com.fixmate.entity.User;
@@ -20,7 +21,7 @@ public class MaintenanceHistoryService {
 
     public List<BookingResponseDto> getCompletedMaintenanceHistory(User customer) {
         if (customer.getRole() != Role.ROLE_CUSTOMER) {
-            throw new RuntimeException("Only customers can access maintenance history.");
+            throw new BadRequestException("Only customers can access maintenance history.");
         }
 
         return bookingRepository.findByCustomerAndStatusOrderByScheduledDateDesc(customer, BookingStatus.COMPLETED)

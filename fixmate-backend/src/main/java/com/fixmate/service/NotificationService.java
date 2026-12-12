@@ -1,5 +1,6 @@
 package com.fixmate.service;
 
+import com.fixmate.exception.BadRequestException;
 import com.fixmate.dto.NotificationDto;
 import com.fixmate.entity.Notification;
 import com.fixmate.entity.User;
@@ -54,10 +55,10 @@ public class NotificationService {
 
     public void markAsRead(Long notificationId, User user) {
         Notification notification = notificationRepository.findById(notificationId)
-                .orElseThrow(() -> new RuntimeException("Notification not found."));
+                .orElseThrow(() -> new BadRequestException("Notification not found."));
 
         if (!notification.getUser().getId().equals(user.getId())) {
-            throw new RuntimeException("You can only read your own notifications.");
+            throw new BadRequestException("You can only read your own notifications.");
         }
 
         notification.setRead(true);

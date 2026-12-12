@@ -1,11 +1,11 @@
 package com.fixmate.controller;
 
 import com.fixmate.dto.*;
-import com.fixmate.entity.AuditLog;
 import com.fixmate.entity.User;
 import com.fixmate.enums.KycStatus;
 import com.fixmate.response.ApiResponse;
 import com.fixmate.service.AdminService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -32,9 +32,9 @@ public class AdminController {
     public ResponseEntity<ApiResponse<PartnerProfileDto>> reviewKyc(
             @AuthenticationPrincipal User admin,
             @PathVariable Long profileId,
-            @RequestBody UpdateBookingStatusRequest request
+            @Valid @RequestBody UpdateKycStatusRequest request
     ) {
-        KycStatus status = KycStatus.valueOf(request.getStatus());
+        KycStatus status = request.status();
         PartnerProfileDto profile = adminService.reviewKyc(admin, profileId, status);
         return ResponseEntity.ok(ApiResponse.success("KYC status updated to " + status, profile));
     }
@@ -43,9 +43,9 @@ public class AdminController {
     public ResponseEntity<ApiResponse<AdminUserDto>> toggleUserStatus(
             @AuthenticationPrincipal User admin,
             @PathVariable Long userId,
-            @RequestBody UpdateBookingStatusRequest request // reusing this DTO since it just has a status string
+            @Valid @RequestBody UpdateUserStatusRequest request
     ) {
-        boolean active = Boolean.parseBoolean(request.getStatus());
+        boolean active = Boolean.parseBoolean(request.status());
         AdminUserDto user = adminService.toggleUserStatus(admin, userId, active);
         return ResponseEntity.ok(ApiResponse.success("User account " + (active ? "activated" : "suspended"), user));
     }
@@ -83,12 +83,12 @@ public class AdminController {
     }
 
     @GetMapping("/audit-logs")
-    public ResponseEntity<ApiResponse<List<AuditLog>>> getAuditLogs(
+    public ResponseEntity<ApiResponse<List<AuditLogDto>>> getAuditLogs(
             @AuthenticationPrincipal User admin,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size
     ) {
-        List<AuditLog> logs = adminService.getAuditLogs(page, size);
+        List<AuditLogDto> logs = adminService.getAuditLogs(page, size);
         return ResponseEntity.ok(ApiResponse.success("Audit logs fetched", logs));
     }
 
