@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MapPin, Trash2, CheckCircle2, Navigation } from 'lucide-react';
+import { MapPin, Trash2, Navigation } from 'lucide-react';
 import { fetchWithAuth } from '../api';
 
 export default function SavedAddressesModal({ 

@@ -17,10 +17,11 @@ export default function AdminDashboard({ activeSection }) {
 
   const loadAnalytics = async () => {
     setLoading(true)
+    setError('')
     try {
       const { data } = await fetchWithAuth('/admin/dashboard')
-      if (data.success) setAnalytics(data.data)
-      else setError(data.message || 'Failed to load analytics')
+      if (data?.success && data.data) setAnalytics(data.data)
+      else setError(data?.message || 'Failed to load analytics')
     } catch (err) {
       setError(err.message || 'Failed to load analytics')
     } finally {

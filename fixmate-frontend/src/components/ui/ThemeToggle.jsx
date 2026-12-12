@@ -1,15 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Sun, Moon } from 'lucide-react'
-
-const THEME_KEY = 'fixmate_theme'
-
-export function getStoredTheme() {
-  try {
-    return localStorage.getItem(THEME_KEY) || 'light'
-  } catch {
-    return 'light'
-  }
-}
+import { THEME_KEY, getStoredTheme } from '../../utils/theme'
 
 export default function ThemeToggle({ className = '' }) {
   const [theme, setTheme] = useState(() => getStoredTheme())

@@ -50,7 +50,7 @@ function validatePassword(password) {
 function validatePhone(phone, country) {
   if (!phone) return 'Mobile number is required.'
   const digitsOnly = phone.replace(/\D/g, '')
-  if (digitsOnly !== phone.replace(/[\s\-]/g, '')) {
+  if (digitsOnly !== phone.replace(/[\s-]/g, '')) {
     return 'Please enter only digits.'
   }
   if (digitsOnly.length !== country.phoneLen) {

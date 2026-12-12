@@ -1,11 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import {
-  X, Clock, CheckCircle2, Truck, MapPin, Wrench, CreditCard,
-  MessageSquare, Star, Calendar, AlertTriangle, RotateCcw, Download
-} from 'lucide-react'
+import { X, Clock, CheckCircle2, Truck, MapPin, Wrench, CreditCard, Star, Calendar, AlertTriangle, RotateCcw, Download } from 'lucide-react'
 import { fetchWithAuth } from '../api'
-import { RatingStars, StarSelector } from './ui/RatingStars'
+import { StarSelector } from './ui/RatingStars'
 import ServiceIcon from './ui/ServiceIcon'
 import LiveTrackingMap from './LiveTrackingMap'
 import './BookingTracking.css'
@@ -36,7 +33,6 @@ function getTimelineIndex(status) {
 }
 
 export default function BookingTracking({ booking, onClose, isPartner, onStatusUpdate }) {
-  const [loading, setLoading] = useState(false)
   const [payment, setPayment] = useState(null)
   const [showCancelModal, setShowCancelModal] = useState(false)
   const [cancelReason, setCancelReason] = useState('')
@@ -59,17 +55,17 @@ export default function BookingTracking({ booking, onClose, isPartner, onStatusU
   const isPaid = booking.paymentStatus === 'SUCCESS'
 
   useEffect(() => {
+    let current = true
+    setPayment(null)
     if (booking.status === 'COMPLETED' || booking.status === 'PAYMENT_PENDING') {
-      loadPayment()
+      fetchWithAuth(`/bookings/${booking.id}/payment`)
+        .then(({ data }) => {
+          if (current && data.success) setPayment(data.data)
+        })
+        .catch(() => { /* no payment yet */ })
     }
+    return () => { current = false }
   }, [booking.id, booking.status])
-
-  const loadPayment = async () => {
-    try {
-      const { data } = await fetchWithAuth(`/bookings/${booking.id}/payment`)
-      if (data.success) setPayment(data.data)
-    } catch { /* no payment yet */ }
-  }
 
   const handleStatusUpdate = async (status) => {
     setActionLoading(true)
@@ -190,14 +186,6 @@ export default function BookingTracking({ booking, onClose, isPartner, onStatusU
       actions.push({ label: 'Complete Service', status: 'COMPLETED', className: 'btn-success' })
     }
     return actions
-  }
-
-  const getCustomerActions = () => {
-    if (isCancelled || isCompleted || isPaid) return []
-    if (booking.status === 'COMPLETED' && !isPaid) {
-      return [{ label: 'Pay Now', action: () => setShowPayModal(true), className: 'btn-primary' }]
-    }
-    return []
   }
 
   const portalContent = (

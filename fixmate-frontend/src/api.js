@@ -1,10 +1,5 @@
 export const API_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
-
-const getAuthHeaders = () => {
-  const token = localStorage.getItem('token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
-};
+  import.meta.env?.VITE_API_URL || 'http://localhost:8080/api/v1';
 
 // Parse a response body that may be JSON, plain text, or empty.
 const parseBody = async (response) => {
@@ -21,10 +16,11 @@ const parseBody = async (response) => {
 // dashboards share one implementation with proper error reporting.
 
 export const fetchWithAuth = async (endpoint, options = {}) => {
-  const isPublicRoute = endpoint.startsWith('/auth/');
+  const isPublicRoute = endpoint === '/auth/authenticate' || endpoint === '/auth/register';
+  const token = isPublicRoute ? null : localStorage.getItem('token');
   const headers = {
     'Content-Type': 'application/json',
-    ...(isPublicRoute ? {} : getAuthHeaders()),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...options.headers,
   };
 
@@ -42,8 +38,8 @@ export const fetchWithAuth = async (endpoint, options = {}) => {
 
   const data = await parseBody(response);
 
-  // Token expired or invalid — clear session and send the user back to login.
-  if (response.status === 401 || response.status === 403) {
+  // A late response must not invalidate a newer session after login or an email change.
+  if (response.status === 401 && token && token === localStorage.getItem('token')) {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
   }

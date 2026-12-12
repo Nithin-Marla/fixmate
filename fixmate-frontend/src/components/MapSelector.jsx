@@ -86,7 +86,6 @@ export default function MapSelector({ open, onClose, onSelect }) {
   const [searchResults, setSearchResults] = useState([])
   const [searching, setSearching] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
-  const searchTimeoutRef = useRef(null)
   const geocodeTimeoutRef = useRef(null)
 
   // Start centered on user's stored/current location if available
@@ -131,22 +130,22 @@ export default function MapSelector({ open, onClose, onSelect }) {
 
   // Debounced search
   useEffect(() => {
-    if (!searchQuery.trim()) { setSearchResults([]); return }
-    if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current)
-    searchTimeoutRef.current = setTimeout(async () => {
+    if (!searchQuery.trim()) { setSearching(false); setSearchResults([]); return }
+    let current = true
+    const timeout = setTimeout(async () => {
       setSearching(true)
       try {
         const nearby = markerPos ? { lat: markerPos[0], lon: markerPos[1] } : null
         const results = await forwardGeocode(searchQuery.trim(), 5, nearby)
-        setSearchResults(results)
+        if (current) setSearchResults(results)
       } catch {
-        setSearchResults([])
+        if (current) setSearchResults([])
       } finally {
-        setSearching(false)
+        if (current) setSearching(false)
       }
     }, 400)
-    return () => { if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current) }
-  }, [searchQuery])
+    return () => { current = false; clearTimeout(timeout) }
+  }, [searchQuery, markerPos])
 
   const handleSelectSearchResult = useCallback((result) => {
     setMarkerPos([result.latitude, result.longitude])

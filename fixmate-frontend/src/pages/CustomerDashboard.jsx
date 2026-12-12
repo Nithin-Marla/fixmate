@@ -1,21 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react'
-import {
-  MapPin, Search, Siren, CalendarDays, ChevronLeft, ChevronRight,
-  Plus, Navigation, Star, ShieldCheck, X, Briefcase,
-  CheckCircle2, User, Wallet, BadgeCheck, Clock, Zap, Users,
-  ChevronDown, RefreshCw, Loader2
-} from 'lucide-react'
+import { MapPin, Search, Siren, CalendarDays, ChevronLeft, ChevronRight, Plus, Navigation, Star, ShieldCheck, X, Briefcase, CheckCircle2, User, Wallet, BadgeCheck } from 'lucide-react'
 import { API_URL, fetchWithAuth } from '../api'
-import Dropdown from '../components/Dropdown'
-import { getBrowserPosition, validateLocation } from '../utils/location'
-import LocationModal, { getStoredLocation, saveStoredLocation } from '../components/LocationModal'
+import { getBrowserPosition } from '../utils/location'
+import { getStoredLocation, saveStoredLocation } from '../utils/locationStorage'
+import LocationModal from '../components/LocationModal'
 import { reverseGeocode } from '../utils/reverseGeocode'
 import SmartSearch from '../components/SmartSearch'
 import Modal from '../components/ui/Modal'
 import BookingTracking from '../components/BookingTracking'
 import Avatar from '../components/ui/Avatar'
 import ServiceIcon from '../components/ui/ServiceIcon'
-import { RatingStars, StarSelector, RatingDistribution } from '../components/ui/RatingStars'
+import { RatingStars, RatingDistribution } from '../components/ui/RatingStars'
 import Stepper from '../components/ui/Stepper'
 import MobileNav from '../components/ui/MobileNav'
 import { MOBILE_NAV_ICONS } from '../components/ui/navIcons'
@@ -32,12 +27,6 @@ const BOOKING_STEPS = [
   { label: 'Service' }, { label: 'Location' }, { label: 'Schedule' },
   { label: 'Partners' }, { label: 'Confirm' }
 ];
-
-const STATUS_PIPELINE = ['PENDING', 'ACCEPTED', 'IN_PROGRESS', 'COMPLETED'];
-const PIPELINE_LABELS = {
-  PENDING: 'Request Sent', ACCEPTED: 'Partner Accepted',
-  IN_PROGRESS: 'Service Started', COMPLETED: 'Completed'
-};
 
 /**
  * Format a timestamp into a human-readable relative time string.
@@ -93,9 +82,6 @@ export default function CustomerDashboard() {
   const [heroFilter, setHeroFilter] = useState('');
   // Location flow
   const [confirmedLocation, setConfirmedLocation] = useState(null);
-  const [pendingLat, setPendingLat] = useState('');
-  const [pendingLon, setPendingLon] = useState('');
-  const [locationMsg, setLocationMsg] = useState(null);
 
   // Search flow
   const [searching, setSearching] = useState(false);
@@ -105,7 +91,6 @@ export default function CustomerDashboard() {
   const [searchEmpty, setSearchEmpty] = useState(false);
   const [searchEmptyMessage, setSearchEmptyMessage] = useState('');
   const [lastSearchLocation, setLastSearchLocation] = useState(null);
-  const [searchRadius, setSearchRadius] = useState(null);
   const [selectedPartner, setSelectedPartner] = useState(null);
   const [savingBooking, setSavingBooking] = useState(false);
   const [bookingError, setBookingError] = useState('');
@@ -117,13 +102,6 @@ export default function CustomerDashboard() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [showAllReviews, setShowAllReviews] = useState(false);
-
-  // Review State
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [selectedBookingForReview, setSelectedBookingForReview] = useState(null);
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState('');
-  const [savingReview, setSavingReview] = useState(false);
 
   // Booking details modal
   const [detailsBooking, setDetailsBooking] = useState(null);
@@ -138,15 +116,11 @@ export default function CustomerDashboard() {
       // Also sync the confirmed location inside the modal
       if (loc && loc.latitude && loc.longitude) {
         setConfirmedLocation({ latitude: loc.latitude, longitude: loc.longitude })
-        setPendingLat(String(loc.latitude))
-        setPendingLon(String(loc.longitude))
       }
     }
     const handleLocationCleared = () => {
       setCustomerLocation(null)
       setConfirmedLocation(null)
-      setPendingLat('')
-      setPendingLon('')
     }
     window.addEventListener('fixmate-location-changed', handleLocationChange)
     window.addEventListener('fixmate-location-cleared', handleLocationCleared)
@@ -161,8 +135,6 @@ export default function CustomerDashboard() {
     const stored = getStoredLocation()
     if (stored && stored.latitude && stored.longitude) {
       setConfirmedLocation({ latitude: stored.latitude, longitude: stored.longitude })
-      setPendingLat(String(stored.latitude))
-      setPendingLon(String(stored.longitude))
     }
   }, [])
 
@@ -274,7 +246,6 @@ export default function CustomerDashboard() {
     setSearchEmpty(false);
     setSearchEmptyMessage('');
     setLastSearchLocation(null);
-    setSearchRadius(null);
     setSelectedPartner(null);
     setNotes('');
     setScheduledDate('');
@@ -297,10 +268,6 @@ export default function CustomerDashboard() {
       ]);
       if (cats.data.success) setCategories(cats.data.data);
       if (addrs.data.success) setAddresses(addrs.data.data);
-      if (confirmedLocation) {
-        setPendingLat(String(confirmedLocation.latitude));
-        setPendingLon(String(confirmedLocation.longitude));
-      }
     } catch (err) {
       setBookingError(err.message);
     }
@@ -308,41 +275,6 @@ export default function CustomerDashboard() {
 
   // Keep the ref pointing to the latest openBookingModal
   openBookingModalRef.current = openBookingModal;
-
-  const useMyCurrentLocation = async () => {
-    setLocating(true);
-    setLocationMsg(null);
-    const res = await getBrowserPosition();
-    if (res.success) {
-      const geo = await reverseGeocode(res.coords.latitude, res.coords.longitude);
-      setPendingLat(String(res.coords.latitude));
-      setPendingLon(String(res.coords.longitude));
-      setConfirmedLocation({ latitude: res.coords.latitude, longitude: res.coords.longitude });
-      saveStoredLocation(geo);
-      setCustomerLocation(geo);
-      window.dispatchEvent(new CustomEvent('fixmate-location-changed', { detail: geo }));
-      setLocationMsg({ type: 'success', text: geo.name });
-    } else {
-      setLocationMsg({ type: 'error', text: res.error });
-    }
-    setLocating(false);
-  };
-
-  const handleSetLocation = async () => {
-    const result = validateLocation(pendingLat, pendingLon);
-    if (result.error) {
-      setLocationMsg({ type: 'error', text: result.error });
-      return;
-    }
-    setPendingLat(String(result.latitude));
-    setPendingLon(String(result.longitude));
-    setConfirmedLocation({ latitude: result.latitude, longitude: result.longitude });
-    const geo = await reverseGeocode(result.latitude, result.longitude);
-    saveStoredLocation(geo);
-    setCustomerLocation(geo);
-    window.dispatchEvent(new CustomEvent('fixmate-location-changed', { detail: geo }));
-    setLocationMsg({ type: 'success', text: geo.name });
-  };
 
   const openPartnerProfile = async (partner, e) => {
     if (e) e.stopPropagation();
@@ -413,7 +345,6 @@ export default function CustomerDashboard() {
     setFoundPartners([]);
     setSearchEmpty(false);
     setSelectedPartner(null);
-    setSearchRadius(null);
 
     const category = categories.find((c) => c.id === Number(selectedCategory));
     if (!category) {
@@ -434,11 +365,6 @@ export default function CustomerDashboard() {
       );
       if (data.success) {
         setFoundPartners(data.data);
-        // Determine the effective radius from the response
-        if (data.data.length > 0) {
-          const maxDist = Math.max(...data.data.map(p => p.distanceKm || 0));
-          setSearchRadius(Math.ceil(maxDist));
-        }
         if (data.data.length === 0) {
           setSearchEmpty(true);
           setSearchEmptyMessage(data.message || '');
@@ -573,30 +499,6 @@ export default function CustomerDashboard() {
     });
   };
 
-  const handleCreateReview = async (e) => {
-    e.preventDefault();
-    setSavingReview(true);
-    try {
-      const { data } = await fetchWithAuth(`/reviews/booking/${selectedBookingForReview.id}`, {
-        method: 'POST',
-        body: JSON.stringify({ rating, comment })
-      });
-      if (data.success) {
-        setShowReviewModal(false);
-        setComment('');
-        setRating(5);
-        setBookingSuccess('');
-        alert('Review submitted successfully!');
-      } else {
-        alert(data.message);
-      }
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setSavingReview(false);
-    }
-  };
-
   const upcomingBookings = bookings.filter((b) => ['PENDING', 'ACCEPTED'].includes(b.status));
   const activeBookings = bookings.filter((b) => ['ON_WAY', 'ARRIVED', 'IN_PROGRESS'].includes(b.status));
   const completedBookings = bookings.filter((b) => b.status === 'COMPLETED');
@@ -646,11 +548,6 @@ export default function CustomerDashboard() {
   const goBack = () => {
     setBookingError('');
     setBookingStep((s) => Math.max(s - 1, 0));
-  };
-
-  const bookingPipelineIndex = (status) => {
-    const idx = STATUS_PIPELINE.indexOf(status);
-    return idx === -1 ? 0 : idx;
   };
 
   // ── Enhanced partner card component ──
@@ -1230,7 +1127,7 @@ export default function CustomerDashboard() {
                       <button type="button" className="btn btn-ghost btn-sm" onClick={goBack}><ChevronLeft size={14} /> Back</button>
                       <button
                         type="button" className="btn btn-outline btn-sm"
-                        onClick={() => { closeLiveStream(); setFoundPartners([]); setSelectedPartner(null); setSearchRadius(null); setBookingStep(2); }}
+                        onClick={() => { closeLiveStream(); setFoundPartners([]); setSelectedPartner(null); setBookingStep(2); }}
                       >
                         ↺ Search again
                       </button>
@@ -1430,36 +1327,6 @@ export default function CustomerDashboard() {
         ) : null}
       </Modal>
 
-      {/* ============ Review modal ============ */}
-      <Modal
-        open={showReviewModal}
-        onClose={() => setShowReviewModal(false)}
-        title="Leave a Review"
-        subtitle={selectedBookingForReview ? `Booking #${selectedBookingForReview.id} — ${selectedBookingForReview.partnerName || 'Partner'}` : ''}
-      >
-        <form onSubmit={handleCreateReview}>
-          <div className="form-group" style={{ textAlign: 'center', padding: '0.5rem 0 1rem' }}>
-            <div className="form-label">How was your service?</div>
-            <StarSelector value={rating} onChange={setRating} />
-          </div>
-          <div className="form-group">
-            <label className="form-label">Comments</label>
-            <textarea
-              className="form-input" rows="3"
-              value={comment} onChange={(e) => setComment(e.target.value)}
-              placeholder="How was the service? What went well?"
-              required
-            />
-          </div>
-          <div className="modal-actions">
-            <button type="button" className="btn btn-outline" onClick={() => setShowReviewModal(false)}>Cancel</button>
-            <button type="submit" className="btn btn-primary" disabled={savingReview}>
-              {savingReview ? (<><span className="spinner spinner-light" /> Submitting...</>) : 'Submit Review'}
-            </button>
-          </div>
-        </form>
-      </Modal>
-
       {/* ============ Booking Tracking Modal ============ */}
       {detailsBooking && (
         <BookingTracking
@@ -1480,8 +1347,6 @@ export default function CustomerDashboard() {
           if (loc) {
             setCustomerLocation(loc)
             setConfirmedLocation({ latitude: loc.latitude, longitude: loc.longitude })
-            setPendingLat(String(loc.latitude))
-            setPendingLon(String(loc.longitude))
             saveStoredLocation(loc)
             window.dispatchEvent(new CustomEvent('fixmate-location-changed', { detail: loc }))
           }

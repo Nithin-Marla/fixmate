@@ -1,8 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import {
-  Users, Briefcase, FileCheck2, Shield, Clock, Eye,
-  CheckCircle2, XCircle, Search, RefreshCw, ChevronDown, ChevronUp, ScrollText, Trash2
-} from 'lucide-react'
+import { Users, Briefcase, Shield, Clock, CheckCircle2, XCircle, Search, RefreshCw, ScrollText, Trash2 } from 'lucide-react'
 import { fetchWithAuth } from '../api'
 import { SkeletonList } from './ui/Skeleton'
 import LiveTrackingMap from './LiveTrackingMap'

@@ -8,6 +8,7 @@ import { fetchWithAuth } from '../api'
 import { getBrowserPosition, validateLocation } from '../utils/location'
 import { reverseGeocode } from '../utils/reverseGeocode'
 import StatCard from '../components/ui/StatCard'
+import Sidebar from '../components/Sidebar'
 import PartnerEarningsSection from '../components/PartnerEarningsSection'
 import ServiceIcon from '../components/ui/ServiceIcon'
 import MobileNav from '../components/ui/MobileNav'
@@ -37,13 +38,13 @@ const NOTIFICATION_TYPE_ICONS = {
   BOOKING_REJECTED: X
 };
 
-export default function PartnerDashboard({ activeSection, onSectionChange }) {
+export default function PartnerDashboard() {
   const [user] = useState(() => JSON.parse(localStorage.getItem('user')));
   const [bookings, setBookings] = useState([]);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [jobFilter, setJobFilter] = useState('PENDING');
-  const [mobileNav, setMobileNav] = useState('dashboard');
+  const [activeSection, setActiveSection] = useState('dashboard');
 
   // Profile setup form
   const [showProfileForm, setShowProfileForm] = useState(false);
@@ -82,6 +83,8 @@ export default function PartnerDashboard({ activeSection, onSectionChange }) {
   const prevUnreadRef = useRef(0);
   const bellRef = useRef(null);
   const panelRef = useRef(null);
+  const earningsRef = useRef(null);
+  const profileRef = useRef(null);
   const jobsRef = useRef(null);
   const [highlightBookingId, setHighlightBookingId] = useState(null);
 
@@ -243,7 +246,7 @@ export default function PartnerDashboard({ activeSection, onSectionChange }) {
         setAcceptsEmergency(newVal);
         setProfile(data.data);
       }
-    } catch (err) {
+    } catch {
       // ignore
     }
   };
@@ -566,12 +569,16 @@ export default function PartnerDashboard({ activeSection, onSectionChange }) {
   const completedJobs = bookings.filter((b) => b.status === 'COMPLETED');
   const filteredJobs = jobFilter === 'ALL' ? bookings : bookings.filter((b) => b.status === jobFilter);
 
-  const mobileNavigate = (id) => {
-    setMobileNav(id);
+  const navigateSection = (id) => {
+    setActiveSection(id);
     if (id === 'dashboard') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (id === 'requests') {
+    } else if (id === 'jobs') {
       jobsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (id === 'earnings') {
+      earningsRef.current?.scrollIntoView({ behavior: 'smooth' });
+    } else if (id === 'profile') {
+      profileRef.current?.scrollIntoView({ behavior: 'smooth' });
     } else if (id === 'notifications') {
       toggleNotifications();
     }
@@ -629,7 +636,7 @@ export default function PartnerDashboard({ activeSection, onSectionChange }) {
     return null;
   };
 
-  return (
+  const content = (
     <div className="container dashboard-container">
       {/* ============ Header ============ */}
       <div className="page-header glass-panel">
@@ -723,10 +730,10 @@ export default function PartnerDashboard({ activeSection, onSectionChange }) {
       </div>
 
       {/* ============ Earnings Summary ============ */}
-      <PartnerEarningsSection />
+      <div ref={earningsRef}><PartnerEarningsSection /></div>
 
       {/* ============ Availability & location ============ */}
-      <div className="dashboard-content glass-panel" style={{ marginBottom: '1.5rem' }}>
+      <div ref={profileRef} className="dashboard-content glass-panel" style={{ marginBottom: '1.5rem' }}>
         <div className="flex justify-between items-center flex-wrap gap-4" style={{ marginBottom: '1.25rem' }}>
           <div>
             <h3 style={{ marginBottom: '0.5rem' }}>Availability</h3>
@@ -974,11 +981,11 @@ export default function PartnerDashboard({ activeSection, onSectionChange }) {
       <MobileNav
         items={[
           { id: 'dashboard', label: 'Dashboard', icon: MOBILE_NAV_ICONS.LayoutDashboard },
-          { id: 'requests', label: 'Requests', icon: MOBILE_NAV_ICONS.ClipboardList },
+          { id: 'jobs', label: 'Requests', icon: MOBILE_NAV_ICONS.ClipboardList },
           { id: 'notifications', label: 'Alerts', icon: MOBILE_NAV_ICONS.Bell }
         ]}
-        active={mobileNav}
-        onNavigate={mobileNavigate}
+        active={activeSection}
+        onNavigate={navigateSection}
       />
 
       {/* ============ Notification drawer (portaled) ============ */}
@@ -1112,6 +1119,20 @@ export default function PartnerDashboard({ activeSection, onSectionChange }) {
         onClose={() => setMapSelectorOpen(false)}
         onSelect={handleMapSelect}
       />
+    </div>
+  )
+
+  return (
+    <div className="app-shell">
+      <Sidebar
+        role="ROLE_SERVICE_PARTNER"
+        activeSection={activeSection}
+        onSectionChange={navigateSection}
+        unreadCount={unreadCount}
+      />
+      <div className="app-main">
+        <main className="app-body">{content}</main>
+      </div>
     </div>
   )
 }

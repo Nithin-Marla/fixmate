@@ -1,10 +1,6 @@
 import React from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import {
-  Wrench, LayoutDashboard, Briefcase, IndianRupee, User,
-  ShieldCheck, Settings, LogOut, Users, FileCheck2, Clock,
-  Star, ScrollText, Bell, ChevronRight
-} from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Wrench, LayoutDashboard, Briefcase, IndianRupee, ShieldCheck, Settings, LogOut, Users, FileCheck2, Clock, ScrollText, Bell } from 'lucide-react'
 import ThemeToggle from './ui/ThemeToggle'
 
 const ROLE_CONFIG = {
@@ -56,7 +52,6 @@ const ROLE_CONFIG = {
 }
 
 export default function Sidebar({ role, activeSection, onSectionChange, unreadCount = 0 }) {
-  const location = useLocation()
   const navigate = useNavigate()
   const config = ROLE_CONFIG[role] || ROLE_CONFIG.ROLE_ADMIN
   const user = (() => { try { return JSON.parse(localStorage.getItem('user')) } catch { return null } })()

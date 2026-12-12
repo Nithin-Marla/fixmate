@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react'
-import { IndianRupee, TrendingUp, Users, Star, BarChart3 } from 'lucide-react'
 import { fetchWithAuth } from '../api'
 import { SkeletonLine } from './ui/Skeleton'
 

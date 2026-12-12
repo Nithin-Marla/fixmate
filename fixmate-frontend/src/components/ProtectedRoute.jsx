@@ -9,7 +9,13 @@ export default function ProtectedRoute({ children, allowedRole }) {
     return <Navigate to="/login" replace />;
   }
 
-  const user = JSON.parse(userStr);
+  let user;
+  try {
+    user = JSON.parse(userStr);
+  } catch {
+    return <Navigate to="/login" replace />;
+  }
+  if (!user) return <Navigate to="/login" replace />;
 
   // The auth API returns a single `role` field; tolerate legacy arrays too.
   const userRole = Array.isArray(user.roles) ? user.roles[0] : user.role;
