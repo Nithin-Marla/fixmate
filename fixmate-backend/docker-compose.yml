@@ -1,7 +1,5 @@
-version: '3.8'
-
 services:
-  # MySQL Database Service
+  # Local MySQL for development. Production uses Aiven (see README.md).
   mysqldb:
     image: mysql:8.0
     container_name: fixmate-mysql
@@ -13,20 +11,31 @@ services:
       - "3306:3306"
     volumes:
       - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
-  # Spring Boot Application Service
   fixmate-app:
     build: .
     container_name: fixmate-backend
     restart: always
     ports:
-      - "8080:8080"
+      - "8081:8081"
     environment:
-      - DB_HOST=mysqldb
-      - DB_USER=root
-      - DB_PASSWORD=root
+      DB_HOST: mysqldb
+      DB_PORT: "3306"
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_SSL_MODE: DISABLED
+      JWT_SECRET: ${JWT_SECRET:-Zml4bWF0ZS1sb2NhbC1kZXYtc2VjcmV0LWtleS0zMi1ieXRlcw==}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@fixmate.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
     depends_on:
-      - mysqldb
+      mysqldb:
+        condition: service_healthy
 
 volumes:
   db_data:

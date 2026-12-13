@@ -17,4 +17,5 @@ COPY --from=build /app/target/*.jar app.jar
 
 EXPOSE 8081
 
-ENTRYPOINT ["sh", "-c", "java -jar app.jar --server.port=${PORT:-8081}"]
+# Spring Boot reads server.port=${PORT:8081}, so Render's injected PORT is used.
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

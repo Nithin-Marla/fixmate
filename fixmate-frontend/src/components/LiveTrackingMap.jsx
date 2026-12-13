@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { fetchWithAuth } from '../api';
+import { API_URL, fetchWithAuth } from '../api';
 
 // Create custom icons
 const createIcon = (color, svgPath) => new L.DivIcon({
@@ -48,7 +48,7 @@ const LiveTrackingMap = ({ booking, onClose }) => {
         if (!mounted) return;
         
         const { url } = data;
-        const sse = new EventSource(`${import.meta.env.VITE_API_URL}${url}`);
+        const sse = new EventSource(`${API_URL}${url}`);
         eventSourceRef.current = sse;
         
         sse.addEventListener('location-update', (event) => {

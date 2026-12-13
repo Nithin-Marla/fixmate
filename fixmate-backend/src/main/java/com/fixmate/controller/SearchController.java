@@ -68,7 +68,7 @@ public class SearchController {
                 request.getCategoryId(), request.getLatitude(), request.getLongitude(), request.getRadiusKm());
         // URL is relative to the API base (the frontend prefixes its API_URL,
         // which already ends in /api/v1), so the EventSource connects to
-        // http://localhost:8080/api/v1/search/nearby/stream/{ticket}.
+        // http://localhost:8081/api/v1/search/nearby/stream/{ticket}.
         return ResponseEntity.ok(ApiResponse.success("Live stream opened", Map.of(
                 "streamId", ticket,
                 "url", "/search/nearby/stream/" + ticket
