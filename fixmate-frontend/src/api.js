@@ -1,5 +1,9 @@
-export const API_URL =
-  import.meta.env?.VITE_API_URL || 'http://localhost:8080/api/v1';
+// The Spring Boot backend serves the whole API under /api/v1.
+// Local default: one backend on 8081. Production: set VITE_API_URL in Vercel,
+// for example https://fixmate-backend.onrender.com/api/v1.
+export const API_URL = (
+  import.meta.env?.VITE_API_URL || 'http://localhost:8081/api/v1'
+).replace(/\/+$/, '');
 
 // Parse a response body that may be JSON, plain text, or empty.
 const parseBody = async (response) => {
