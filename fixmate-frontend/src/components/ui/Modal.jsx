@@ -6,7 +6,7 @@ import { X } from 'lucide-react'
  * Props: open, onClose, title, subtitle, size ('md' | 'lg' | 'sm'),
  *        footer (React node), children.
  */
-export default function Modal({ open, onClose, title, subtitle, size = 'md', footer, children }) {
+export default function Modal({ open, onClose, title, subtitle, size = 'md', footer, children, resetKey }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
@@ -29,7 +29,7 @@ export default function Modal({ open, onClose, title, subtitle, size = 'md', foo
         {(title || onClose) && (
           <div className="modal-header">
             <div>
-              {title && <h3>{title}</h3>}
+              {typeof title === 'string' ? <h3>{title}</h3> : title}
               {subtitle && <div className="modal-subtitle">{subtitle}</div>}
             </div>
             <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
@@ -37,7 +37,7 @@ export default function Modal({ open, onClose, title, subtitle, size = 'md', foo
             </button>
           </div>
         )}
-        <div className="modal-body">{children}</div>
+        <div className="modal-body" key={resetKey}>{children}</div>
         {footer && <div className="modal-actions" style={{ padding: '0 1.75rem 1.5rem', marginTop: 0 }}>{footer}</div>}
       </div>
     </div>

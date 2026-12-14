@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { MapPin, Search, Siren, CalendarDays, ChevronLeft, ChevronRight, Plus, Navigation, Star, ShieldCheck, X, Briefcase, CheckCircle2, User, Wallet, BadgeCheck, Locate, AlertTriangle, Pencil } from 'lucide-react'
+import { CalendarDays, NotebookPen, MapPin, Siren, ChevronLeft, ChevronRight, Plus, Navigation, Star, ShieldCheck, X, Briefcase, CheckCircle2, User, Wallet, BadgeCheck, AlertTriangle } from 'lucide-react'
 import { API_URL, fetchWithAuth } from '../api'
 import { getBrowserPosition } from '../utils/location'
 import { getStoredLocation, saveStoredLocation } from '../utils/locationStorage'
-import LocationModal from '../components/LocationModal'
+import {BookingHeader,VisitLocation,VisitSchedule} from '../components/BookingFlow'
 import MapSelector from '../components/MapSelector'
 import { reverseGeocode } from '../utils/reverseGeocode'
 import CustomerHome, { Artwork, BookingRow } from '../components/CustomerHome'
@@ -12,7 +12,7 @@ import Modal from '../components/ui/Modal'
 import BookingTracking from '../components/BookingTracking'
 import Avatar from '../components/ui/Avatar'
 import { RatingStars, RatingDistribution } from '../components/ui/RatingStars'
-import Stepper from '../components/ui/Stepper'
+
 import MobileNav from '../components/ui/MobileNav'
 import { MOBILE_NAV_ICONS } from '../components/ui/navIcons'
 import { SkeletonList } from '../components/ui/Skeleton'
@@ -43,14 +43,14 @@ const addressDetails = (addr) => {
   return [addr.city, statePin].filter(Boolean).join(', ')
 }
 
-/** True when a saved address and a picked location are the same point (~60 m). */
+/** True when a saved address and a picked location are the same point (~1 m). */
 const sameSpot = (addr, loc) => {
   if (!hasCoordinates(addr) || loc == null) return false
   if(loc.addressId!=null)return String(loc.addressId)===String(addr.id)
   const lat = Number(loc.latitude)
   const lng = Number(loc.longitude)
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false
-  return Math.abs(Number(addr.latitude) - lat) < 0.0006 && Math.abs(Number(addr.longitude) - lng) < 0.0006
+  return Math.abs(Number(addr.latitude) - lat) < 0.00001 && Math.abs(Number(addr.longitude) - lng) < 0.00001
 }
 
 /** Build address fields from a picked map location. */
@@ -444,11 +444,12 @@ export default function CustomerDashboard() {
         longitude: Number(addr.longitude),
         addressId: addr.id,
         name: addressLabel(addr) || 'Saved address',
-        formattedAddress: [addressLabel(addr), addressDetails(addr)].filter(Boolean).join(', ')
+        formattedAddress: addressDetails(addr)
       });
       return;
     }
     // Address has no coordinates: ask the user to place it on the map.
+    setConfirmedLocation(null);
     setAddressMapTarget(addr);
   };
 
@@ -492,7 +493,7 @@ export default function CustomerDashboard() {
         longitude,
         addressId: saved.id,
         name: addressLabel(saved) || loc.name || 'Selected location',
-        formattedAddress: loc.formattedAddress || [addressLabel(saved), addressDetails(saved)].filter(Boolean).join(', ')
+        formattedAddress: addressDetails(saved) || loc.formattedAddress
       });
       return saved;
     } catch (err) {
@@ -512,8 +513,7 @@ export default function CustomerDashboard() {
       return;
     }
     setConfirmedLocation({
-      latitude,
-      longitude,
+      ...loc,latitude,longitude,
       name: loc.name || 'Selected location',
       formattedAddress: loc.formattedAddress || ''
     });
@@ -548,7 +548,7 @@ export default function CustomerDashboard() {
           longitude: Number(data.data.longitude),
           addressId: data.data.id,
           name: addressLabel(data.data) || 'Saved address',
-          formattedAddress: [addressLabel(data.data), addressDetails(data.data)].filter(Boolean).join(', ')
+          formattedAddress: addressDetails(data.data)
         });
       } else {
         setBookingError(data.message || 'Could not save the location for this address.');
@@ -712,7 +712,7 @@ export default function CustomerDashboard() {
             longitude: Number(addr.longitude),
             addressId: addr.id,
             name: addressLabel(addr) || 'Saved address',
-            formattedAddress: [addressLabel(addr), addressDetails(addr)].filter(Boolean).join(', ')
+            formattedAddress: addressDetails(addr)
           });
         } else {
           // New address without a pin: let the user place it right away.
@@ -731,7 +731,7 @@ export default function CustomerDashboard() {
   const handleAddressDeleted = (id) => {
     setAddresses((prev) => prev.filter(a => String(a.id) !== String(id)));
     if (String(selectedAddress) === String(id)) {
-      setSelectedAddress('');
+      setSelectedAddress('');setConfirmedLocation(null);
     }
   };
 
@@ -807,6 +807,30 @@ export default function CustomerDashboard() {
     setBookingStep((s) => Math.min(s + 1, BOOKING_STEPS.length - 1));
   };
 
+  const serviceName=categories.find(c=>String(c.id)===selectedCategory)?.name
+  const currentAddress=addresses.find(a=>String(a.id)===selectedAddress)
+  const urgent=bookingType==='emergency'
+  const locked=!!bookingSuccess||savingBooking||searching||confirming||preparing
+  const jumpTo=step=>{
+    setBookingError('')
+    closeLiveStream()
+    setShowAddressForm(false)
+    setBookingStep(step)
+  }
+  const changeMode=type=>{
+    setBookingType(type)
+    jumpTo(selectedCategory?1:0)
+  }
+  const closeFlow=()=>{
+    if(addressMapTarget){setAddressMapTarget(null);return}
+    if(addressFormMapOpen){setAddressFormMapOpen(false);return}
+    if(bookingLocationModalOpen){setBookingLocationModalOpen(false);return}
+    if(showAddressManager){setShowAddressManager(false);return}
+    if(profilePartner||savingBooking||bookingSuccess||confirming)return
+    opening.current++
+    closeLiveStream()
+    setShowModal(false)
+  }
   const goBack = () => {
     setBookingError('');
     closeLiveStream();
@@ -941,38 +965,16 @@ export default function CustomerDashboard() {
       {/* ============ Booking modal (stepper journey) ============ */}
       <Modal
         open={showModal}
-        onClose={() => {if(savingBooking||bookingSuccess)return;opening.current++;closeLiveStream();setShowModal(false)}}
-        title={bookingType === 'emergency' ? 'Urgent help' : categories.find(c=>String(c.id)===selectedCategory)?.name||'Book a service'}
-        subtitle={bookingType === 'emergency'
-          ? 'We will find the nearest available partner for you instantly.'
-          : 'Find nearby professionals and choose who you want.'}
-        size="lg"
+        onClose={closeFlow}
+        size="booking"
+        title={<BookingHeader service={serviceName} step={bookingStep} urgent={urgent} locked={locked} changeMode={changeMode} backTo={jumpTo}/>}
+        resetKey={bookingStep+'-'+showAddressForm}
       >
-        {/* Booking type toggle */}
-        <div className="grid grid-2" style={{ marginBottom: '1.25rem' }}>
-          <button
-            type="button"
-            className={`btn ${bookingType === 'scheduled' ? 'btn-primary' : 'btn-secondary'}`}
-            disabled={!!bookingSuccess||savingBooking||searching} onClick={() => { openBookingModal('scheduled',selectedCategory); }}
-          >
-            <CalendarDays size={16} /> Scheduled
-          </button>
-          <button
-            type="button"
-            className={`btn ${bookingType === 'emergency' ? 'btn-danger' : 'btn-secondary'}`}
-            disabled={!!bookingSuccess||savingBooking||searching} onClick={() => { openBookingModal('emergency',selectedCategory); }}
-          >
-            <Siren size={16} /> Emergency
-          </button>
-        </div>
-
-        {bookingType === 'scheduled' && <Stepper steps={BOOKING_STEPS} current={bookingStep} />}
-
         {bookingError && <div className="alert alert-danger">{bookingError}</div>}
         {bookingSuccess && <div className="alert alert-success">{bookingSuccess}</div>}
 
         {bookingSuccess?null:preparing?<SkeletonList count={2}/>:searching ? (
-          <div className="searching-panel">
+          <div className="searching-panel" role="status">
             <div className="searching-radar">
               <span className="spinner" style={{ width: '1.6rem', height: '1.6rem', borderWidth: '3px' }} />
             </div>
@@ -1001,110 +1003,13 @@ export default function CustomerDashboard() {
             {/* STEP 1 - Location */}
             {bookingStep === 1 && (
               <div>
-                <div className="form-group">
-                  <label className="form-label">Where should the professional come?</label>
-                  {addresses.length === 0 && !hasCoordinates(confirmedLocation) ? (
-                    <div className="empty-state" style={{ padding: '1.25rem' }}>
-                      <div className="empty-icon"><MapPin size={20} /></div>
-                      <h4>No saved addresses yet</h4>
-                      <p>Add your address so we can match professionals near you.</p>
-                    </div>
-                  ) : (
-                    <div className="address-card-list">
-                      {addresses.map((addr) => {
-                        const isSelected = String(selectedAddress) === String(addr.id)
-                        const located = hasCoordinates(addr)
-                        return (
-                          <div
-                            key={addr.id}
-                            className={`address-card ${isSelected ? 'address-card-selected' : ''}`}
-                            role="button"
-                            tabIndex={0}
-                            aria-pressed={isSelected}
-                            onClick={() => selectAddress(addr)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectAddress(addr) }
-                            }}
-                          >
-                            <span className={`address-radio ${isSelected ? 'address-radio-on' : ''}`} aria-hidden="true">
-                              {isSelected && <span className="address-radio-dot" />}
-                            </span>
-                            <div className="address-card-body">
-                              <div className="address-card-title">
-                                <MapPin size={14} />
-                                <span>{addressLabel(addr) || 'Saved address'}</span>
-                                {addr.isDefault && <span className="address-default-tag">Default</span>}
-                              </div>
-                              <div className="address-card-text">{addressDetails(addr)}</div>
-                              {located ? (
-                                <div className="address-card-ok">
-                                  <CheckCircle2 size={13} /> Location confirmed
-                                  <button
-                                    type="button"
-                                    className="address-fix-btn"
-                                    onClick={(e) => { e.stopPropagation(); setAddressMapTarget(addr) }}
-                                  >
-                                    <Pencil size={12} /> Change on map
-                                  </button>
-                                </div>
-                              ) : (
-                                <div className="address-card-warning">
-                                  <AlertTriangle size={13} /> No map location saved
-                                  <button
-                                    type="button"
-                                    className="address-fix-btn"
-                                    onClick={(e) => { e.stopPropagation(); setAddressMapTarget(addr) }}
-                                  >
-                                    <Locate size={12} /> Set on map
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        )
-                      })}
-                      {hasCoordinates(confirmedLocation) && !addresses.some((a) => String(a.id) === String(selectedAddress)) && (
-                        <div className="address-card address-card-selected">
-                          <span className="address-radio address-radio-on" aria-hidden="true">
-                            <span className="address-radio-dot" />
-                          </span>
-                          <div className="address-card-body">
-                            <div className="address-card-title">
-                              <Locate size={14} />
-                              <span>{confirmedLocation.name || 'Current location'}</span>
-                              <span className="address-default-tag">Selected</span>
-                            </div>
-                            {confirmedLocation.formattedAddress && (
-                              <div className="address-card-text">{confirmedLocation.formattedAddress}</div>
-                            )}
-                            <div className="address-card-ok">
-                              <CheckCircle2 size={13} /> Location confirmed — saved when you continue
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="address-actions">
-                    <button
-                      type="button"
-                      className="btn btn-outline btn-sm"
-                      onClick={() => setShowAddressManager(true)}
-                    >
-                      <MapPin size={14} /> Manage saved addresses
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      onClick={() => setBookingLocationModalOpen(true)}
-                    >
-                      <Locate size={14} /> Use my current location
-                    </button>
-                  </div>
-
+                {!showAddressForm&&<VisitLocation location={hasCoordinates(confirmedLocation)?confirmedLocation:null}
+                  saved={currentAddress} addresses={addresses} onMove={applyBookingLocation} manage={()=>setShowAddressManager(true)}
+                  add={()=>setShowAddressForm(true)} openMap={setBookingLocationModalOpen} urgent={urgent}
+                  back={goBack} next={goNext} busy={confirming} edit={()=>setAddressMapTarget(currentAddress)}/>}
                   {showAddressForm && (
-                    <div className="card" style={{ marginTop: '0.75rem', padding: '1rem' }}>
+                    <div className="bf-step">
+                      <div className="bf-heading"><h3>New address</h3><button onClick={()=>setShowAddressForm(false)}>Cancel</button></div>
                       <div className="form-group">
                         <label className="form-label">Building Name / No</label>
                         <input className="form-input" placeholder="e.g. Sai Prithi Cyber Arcade, Flat 4B" value={addressForm.buildingName} onChange={(e) => setAddressForm({ ...addressForm, buildingName: e.target.value })} />
@@ -1158,59 +1063,19 @@ export default function CustomerDashboard() {
                     </div>
                   )}
 
-                  <button type="button" className="btn btn-ghost btn-sm" style={{ marginTop: '0.5rem' }} onClick={() => setShowAddressForm(!showAddressForm)}>
-                    <Plus size={14} /> {showAddressForm ? 'Cancel adding address' : 'Add new address'}
-                  </button>
-                </div>
-
-                <div className="modal-actions">
-                  <button type="button" className="btn btn-outline" onClick={goBack}><ChevronLeft size={16} /> Back</button>
-                  {bookingType === 'emergency' ? (
-                    <button type="button" className="btn btn-danger" onClick={handleEmergencyBooking} disabled={savingBooking}>
-                      <Siren size={16} /> {savingBooking ? 'Assigning...' : 'Book Emergency Help'}
-                    </button>
-                  ) : (
-                    <button type="button" className="btn btn-primary" disabled={confirming} onClick={goNext}>
-                      Continue <ChevronRight size={16} />
-                    </button>
-                  )}
-                </div>
               </div>
             )}
 
-            {/* STEP 2 — Schedule (scheduled only) */}
-            {bookingStep === 2 && bookingType === 'scheduled' && (
-              <div>
-                <div className="form-group">
-                  <label className="form-label">When should your professional arrive?</label>
-                  <div className="fm-filters">{['In one hour','Tomorrow, 10 am','Tomorrow, 4 pm'].map((label,i)=><button type="button" key={label} onClick={()=>{
-                    const d=new Date()
-                    if(i){d.setDate(d.getDate()+1);d.setHours(i===1?10:16,0)}else d.setHours(d.getHours()+1)
-                    setScheduledDate(new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16))
-                    setBookingError('')
-                  }}>{label}</button>)}</div>
-                  <input
-                    type="datetime-local" className="form-input"
-                    value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)}
-                  />
-                  <p className="form-hint">Choose a convenient slot for the service.</p>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Describe what you need</label>
-                  <textarea
-                    className="form-input" rows="3"
-                    value={notes} onChange={(e) => setNotes(e.target.value)}
-                    placeholder="E.g., Kitchen sink is leaking and the tap needs replacing..."
-                  />
-                </div>
-                <div className="modal-actions">
-                  <button type="button" className="btn btn-outline" onClick={goBack}><ChevronLeft size={16} /> Back</button>
-                  <button type="button" className="btn btn-primary" onClick={handleFindPartners}>
-                    <Search size={16} /> Find Nearby Professionals
-                  </button>
-                </div>
-              </div>
-            )}
+            {bookingStep===2&&urgent&&<div className="bf-step">
+              <div className="bf-heading"><h3>Review urgent request</h3></div>
+              <div className="bf-review"><Siren size={24}/><div><strong>{serviceName} · As soon as possible</strong><p>{confirmedLocation?.name} {confirmedLocation?.formattedAddress}</p></div></div>
+              <p>FixMate will request the nearest available professional when you confirm.</p>
+              <textarea rows={3} aria-label="Urgent service notes" placeholder="Describe the problem or add directions…" className="form-input" value={notes} onChange={e=>setNotes(e.target.value)}/>
+              <div className="bf-footer"><button onClick={goBack}><ChevronLeft size={17}/>Location</button><button className="bf-primary urgent" onClick={handleEmergencyBooking} disabled={savingBooking}><Siren size={17}/>Confirm urgent booking</button></div>
+            </div>}
+            {bookingStep===2&&!urgent&&<VisitSchedule service={serviceName} date={scheduledDate}
+              setDate={value=>{setScheduledDate(value);setBookingError('')}} notes={notes} setNotes={setNotes}
+              back={goBack} find={handleFindPartners}/>}
 
             {/* STEP 3 — Partners (ONLINE / OFFLINE split) */}
             {bookingStep === 3 && bookingType === 'scheduled' && (
@@ -1294,48 +1159,38 @@ export default function CustomerDashboard() {
 
             {/* STEP 4 — Confirm */}
             {bookingStep === 4 && bookingType === 'scheduled' && selectedPartner && (
-              <div>
-                <div className="card" style={{ padding: '1.1rem 1.25rem', marginBottom: '1rem', background: 'var(--surface-muted)' }}>
-                  <div className="flex items-center gap-3">
-                    <Avatar name={`${selectedPartner.firstName} ${selectedPartner.lastName}`} size="lg" />
-                    <div className="flex-1">
-                      <div style={{ fontWeight: 700 }}>{selectedPartner.firstName} {selectedPartner.lastName}</div>
-                      <div className="text-secondary" style={{ fontSize: '0.8rem' }}>
-                        <MapPin size={12} style={{ display: 'inline', verticalAlign: '-1px' }} /> {formatDistance(selectedPartner.distanceKm)} · ₹{selectedPartner.hourlyRate ?? 0}/hr
-                      </div>
-                    </div>
-                    <span className="status-badge status-online"><span className="dot dot-green" /> {selectedPartner.active ? 'ONLINE' : 'OFFLINE'}</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-2" style={{ gap: '0.75rem', marginBottom: '0.5rem' }}>
+              <div className="bf-step">
+                <div className="bf-heading"><h3>Review your visit</h3></div>
+                <div className="bf-summary">
+                  <button disabled={savingBooking} onClick={() => setBookingStep(3)}>
+                    <Avatar name={`${selectedPartner.firstName} ${selectedPartner.lastName}`} size="md" />
+                    <span>
+                      <strong>{selectedPartner.firstName} {selectedPartner.lastName}</strong>
+                      <small>{formatDistance(selectedPartner.distanceKm)} · {selectedPartner.active ? 'Online' : 'Offline'}</small>
+                    </span>
+                    <b>{selectedPartner.hourlyRate == null ? 'Rate unavailable' : `₹${selectedPartner.hourlyRate}/hr`}</b>
+                    <ChevronRight size={17} />
+                  </button>
                   {[
-                    { label: 'Service', value: categories.find((c) => c.id === Number(selectedCategory))?.name || '—' },
-                    { label: 'Service address', value: confirmedLocation?.formattedAddress||confirmedLocation?.name||addressLabel(addresses.find(a=>String(a.id)===selectedAddress)) },
-                    { label: 'Date & Time', value: scheduledDate ? new Date(scheduledDate).toLocaleString() : '—' },
-                    { label: 'Estimated Cost', value: `₹${selectedPartner.hourlyRate ?? 0}/hr` }
-                  ].map((row) => (
-                    <div key={row.label} className="card" style={{ padding: '0.75rem 1rem' }}>
-                      <div className="stat-label">{row.label}</div>
-                      <div style={{ fontSize: '0.9rem', fontWeight: 600, marginTop: '0.2rem' }}>{row.value}</div>
-                    </div>
+                    { Icon: MapPin, title: 'Service address', step: 1,
+                      value: [confirmedLocation?.name, confirmedLocation?.formattedAddress].filter(Boolean).join(', ') },
+                    { Icon: CalendarDays, title: 'Preferred arrival', step: 2,
+                      value: new Date(scheduledDate).toLocaleString('en-IN', {
+                        weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'
+                      }) },
+                    { Icon: NotebookPen, title: 'Job details', step: 2, value: notes || 'Add instructions' }
+                  ].map(({ Icon, title, step, value }) => (
+                    <button key={title} disabled={savingBooking} onClick={() => jumpTo(step)}>
+                      <Icon size={20} />
+                      <span><small>{title}</small><strong>{value}</strong></span>
+                      <ChevronRight size={17} />
+                    </button>
                   ))}
                 </div>
-
-                {notes && (
-                  <p className="text-secondary" style={{ fontSize: '0.85rem', marginBottom: '0.75rem' }}>
-                    <strong>Notes:</strong> {notes}
-                  </p>
-                )}
-
-                <div className="modal-actions">
-                  <button type="button" className="btn btn-outline" onClick={() => setBookingStep(3)}><ChevronLeft size={16} /> Back</button>
-                  <button type="button" className="btn btn-gradient btn-lg" onClick={() => handleCreateBooking(selectedPartner)} disabled={savingBooking}>
-                    {savingBooking ? (
-                      <><span className="spinner spinner-light" /> Creating Booking...</>
-                    ) : (
-                      <><CheckCircle2 size={17} /> Confirm & Book</>
-                    )}
+                <div className="bf-footer">
+                  <button disabled={savingBooking} onClick={() => setBookingStep(3)}><ChevronLeft size={16} />Back</button>
+                  <button className="bf-primary" onClick={() => handleCreateBooking(selectedPartner)} disabled={savingBooking}>
+                    <CheckCircle2 size={17} />{savingBooking ? 'Booking…' : 'Confirm & Book'}
                   </button>
                 </div>
               </div>
@@ -1352,7 +1207,7 @@ export default function CustomerDashboard() {
         subtitle={profileData?.serviceCategory ? `${profileData.serviceCategory} Professional` : 'Service Professional'}
       >
         {profileLoading ? (
-          <div className="searching-panel">
+          <div className="searching-panel" role="status">
             <div className="searching-radar">
               <span className="spinner" style={{ width: '1.4rem', height: '1.4rem', borderWidth: '3px' }} />
             </div>
@@ -1497,6 +1352,8 @@ export default function CustomerDashboard() {
       {/* ============ Map picker for a saved address that has no coordinates ============ */}
       <MapSelector
         open={!!addressMapTarget}
+        manual={hasCoordinates(addressMapTarget)}
+        initialLocation={hasCoordinates(addressMapTarget)?addressMapTarget:null}
         onClose={() => setAddressMapTarget(null)}
         onSelect={(loc) => handleSaveAddressCoordinates(addressMapTarget, loc)}
       />
@@ -1521,24 +1378,9 @@ export default function CustomerDashboard() {
         }}
       />
 
-      {/* ============ Location Modal (for booking flow Change Location) ============ */}
-      <LocationModal
-        open={bookingLocationModalOpen}
-        onClose={() => setBookingLocationModalOpen(false)}
-        onSelect={(loc) => {
-          setBookingLocationModalOpen(false)
-          if(!loc){setSelectedAddress('');window.dispatchEvent(new Event('fixmate-location-cleared'))}
-          if (loc) {
-            setCustomerLocation(loc)
-            saveStoredLocation(loc)
-            window.dispatchEvent(new CustomEvent('fixmate-location-changed', { detail: loc }))
-            applyBookingLocation(loc)
-          }
-        }}
-        currentLocation={customerLocation}
-        addresses={addresses}
-        onAddressDeleted={handleAddressDeleted}
-      />
+      <MapSelector open={!!bookingLocationModalOpen} onClose={()=>setBookingLocationModalOpen(false)}
+        initialLocation={confirmedLocation} manual={bookingLocationModalOpen==='manual'}
+        onSelect={applyBookingLocation}/>
 
       {/* ============ Saved Addresses Modal ============ */}
       {showAddressManager && (

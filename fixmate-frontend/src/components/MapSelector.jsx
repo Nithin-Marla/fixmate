@@ -67,7 +67,7 @@ function MapEventsHandler({ onPositionChange, markerPosition, accuracy }) {
  * MapSelector — full-screen map picker for selecting a location.
  * Props: open, onClose, onSelect({latitude, longitude, name, formattedAddress, ...addressParts})
  */
-export default function MapSelector({ open, onClose, onSelect, manual = false }) {
+export default function MapSelector({ open, onClose, onSelect, manual = false, initialLocation }) {
   const [markerPos, setMarkerPos] = useState(null)
   const [address, setAddress] = useState(null)
   const [geocoding, setGeocoding] = useState(false)
@@ -81,7 +81,7 @@ export default function MapSelector({ open, onClose, onSelect, manual = false })
   const [locating, setLocating] = useState(false)
   const [accuracy, setAccuracy] = useState(null)
   const request = useRef(0)
-  const loc = getStoredLocation()
+  const loc = initialLocation || getStoredLocation()
   const initialCenter = loc ? [loc.latitude, loc.longitude] : DEFAULT_CENTER
 
   // Only the latest action may move the pin or supply its address.
@@ -143,13 +143,15 @@ export default function MapSelector({ open, onClose, onSelect, manual = false })
     setAddress(null)
     // Manual selection keeps an existing service address in view.
     const timer = window.setTimeout(() => {
-      if (!manual || !getStoredLocation()) locate()
+      if(manual && initialLocation){
+        selectPoint(Number(initialLocation.latitude),Number(initialLocation.longitude),null,initialLocation)
+      }else if (!manual || !getStoredLocation()) locate()
     }, 0)
     return () => {
       cancelPending()
       clearTimeout(timer)
     }
-  }, [open, manual, locate, cancelPending])
+  }, [open, manual, locate, cancelPending,initialLocation,selectPoint])
 
   // Debounced search
   useEffect(() => {
