@@ -40,7 +40,7 @@ export default function BookingTracking({ booking, onClose, isPartner, onStatusU
   const [showRescheduleModal, setShowRescheduleModal] = useState(false)
   const [newDate, setNewDate] = useState('')
   const [showPayModal, setShowPayModal] = useState(false)
-  const [showLiveTracking, setShowLiveTracking] = useState(false)
+
   const [payMethod, setPayMethod] = useState('CASH')
   const [showReviewModal, setShowReviewModal] = useState(false)
   const [rating, setRating] = useState(5)
@@ -210,6 +210,7 @@ export default function BookingTracking({ booking, onClose, isPartner, onStatusU
           </div>
         )}
 
+        {!isPartner && booking.status==='ON_WAY' && <LiveTrackingMap booking={booking}/>}
         {/* Status Timeline */}
         {!isCancelled ? (
           <div className="bt-timeline">
@@ -336,16 +337,6 @@ export default function BookingTracking({ booking, onClose, isPartner, onStatusU
                   disabled={actionLoading}
                 >
                   <RotateCcw size={14} /> Reschedule
-                </button>
-              )}
-              {booking.status === 'ON_WAY' && (
-                <button
-                  className="btn btn-info"
-                  onClick={() => setShowLiveTracking(true)}
-                  disabled={actionLoading}
-                  style={{ color: 'white' }}
-                >
-                  <MapPin size={14} /> Track Professional
                 </button>
               )}
               <button
@@ -517,13 +508,6 @@ export default function BookingTracking({ booking, onClose, isPartner, onStatusU
           </div>
         )}
         
-        {/* Live Tracking Map */}
-        {showLiveTracking && (
-          <LiveTrackingMap 
-            booking={booking} 
-            onClose={() => setShowLiveTracking(false)} 
-          />
-        )}
       </div>
     </div>
   )

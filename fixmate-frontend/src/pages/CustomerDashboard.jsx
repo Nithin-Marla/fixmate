@@ -6,11 +6,11 @@ import { getStoredLocation, saveStoredLocation } from '../utils/locationStorage'
 import LocationModal from '../components/LocationModal'
 import MapSelector from '../components/MapSelector'
 import { reverseGeocode } from '../utils/reverseGeocode'
-import SmartSearch from '../components/SmartSearch'
+import CustomerHome, { Artwork, BookingRow } from '../components/CustomerHome'
+import {resolveService} from '../utils/serviceGroups'
 import Modal from '../components/ui/Modal'
 import BookingTracking from '../components/BookingTracking'
 import Avatar from '../components/ui/Avatar'
-import ServiceIcon from '../components/ui/ServiceIcon'
 import { RatingStars, RatingDistribution } from '../components/ui/RatingStars'
 import Stepper from '../components/ui/Stepper'
 import MobileNav from '../components/ui/MobileNav'
@@ -46,6 +46,7 @@ const addressDetails = (addr) => {
 /** True when a saved address and a picked location are the same point (~60 m). */
 const sameSpot = (addr, loc) => {
   if (!hasCoordinates(addr) || loc == null) return false
+  if(loc.addressId!=null)return String(loc.addressId)===String(addr.id)
   const lat = Number(loc.latitude)
   const lng = Number(loc.longitude)
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false
@@ -102,7 +103,7 @@ export default function CustomerDashboard() {
   const [user] = useState(() => JSON.parse(localStorage.getItem('user')));
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('active');
+  const [activeTab, setActiveTab] = useState('all');
   const [mobileNav, setMobileNav] = useState('home');
 
   // ── Location state (synced with Navbar via localStorage + events) ──
@@ -123,7 +124,12 @@ export default function CustomerDashboard() {
   const [addressForm, setAddressForm] = useState(emptyAddress);
   const [locating, setLocating] = useState(false);
   const [showAddressManager, setShowAddressManager] = useState(false);
-  const [heroFilter, setHeroFilter] = useState('');
+  const [categoryError,setCategoryError]=useState(false)
+  const [listError,setListError]=useState(false)
+  const [preparing,setPreparing]=useState(false)
+  const opening=useRef(0)
+  const streamGeneration=useRef(0)
+  const bookingRequest=useRef(0)
   // Location flow
   const [confirmedLocation, setConfirmedLocation] = useState(null)
   // Address that needs a map pin (saved address without coordinates)
@@ -196,10 +202,7 @@ export default function CustomerDashboard() {
       if (!entry) return
 
       // Find the matching category from loaded categories
-      const matchCat = categories.find((c) =>
-        c.name.toLowerCase() === (categoryName || '').toLowerCase()
-      )
-
+      const matchCat=resolveService(categories,categoryName,entry.name)
       if (openBookingModalRef.current) {
         if (matchCat) {
           openBookingModalRef.current('scheduled', String(matchCat.id))
@@ -208,14 +211,15 @@ export default function CustomerDashboard() {
         }
       }
 
-      // Clear the hero filter since user made a search
-      setHeroFilter('')
+
     }
     window.addEventListener('fixmate-search-select', handleSearchSelect)
     const pending = sessionStorage.getItem('fixmate-booking-category')
     if (pending && categories.length) {
       sessionStorage.removeItem('fixmate-booking-category')
-      handleSearchSelect({ detail: { entry: { category: pending }, categoryName: pending } })
+      const name=sessionStorage.getItem('fixmate-booking-term')
+      sessionStorage.removeItem('fixmate-booking-term')
+      handleSearchSelect({detail:{entry:{name},categoryName:pending}})
     }
     return () => window.removeEventListener('fixmate-search-select', handleSearchSelect)
   }, [categories])
@@ -223,30 +227,40 @@ export default function CustomerDashboard() {
   useEffect(() => {
     loadBookings();
     loadCategories();
-    return () => closeLiveStream();
+    const refresh=()=>{if(!document.hidden && localStorage.getItem('token'))loadBookings()}
+    const timer=setInterval(refresh,20000)
+    document.addEventListener('visibilitychange',refresh)
+    return () => {closeLiveStream();clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
   }, []);
 
   const loadBookings = async () => {
+    const request=++bookingRequest.current
     try {
       const { data } = await fetchWithAuth('/bookings/customer');
-      if (data.success) setBookings(data.data);
-    } catch (err) {
-      console.error('Failed to load bookings', err.message);
+      if(request!==bookingRequest.current)return
+      if(!data.success)throw new Error('Bookings unavailable')
+      setListError(false)
+      setBookings(data.data)
+      setDetailsBooking(current=>current?data.data.find(b=>b.id===current.id)||current:null)
+    } catch {
+      if(request===bookingRequest.current)setListError(true)
     } finally {
       setLoading(false);
     }
   };
 
   const loadCategories = async () => {
+    setCategoryError(false)
     try {
       const { data } = await fetchWithAuth('/categories');
-      if (data.success && Array.isArray(data.data)) setCategories(data.data);
-    } catch (err) {
-      console.error('Failed to load categories', err.message);
+      if (data.success && data.data?.length) setCategories(data.data); else setCategoryError(true);
+    } catch {
+      setCategoryError(true)
     }
   };
 
   function closeLiveStream() {
+    streamGeneration.current++
     if (liveStreamRef.current) {
       liveStreamRef.current.close();
       liveStreamRef.current = null;
@@ -256,6 +270,7 @@ export default function CustomerDashboard() {
 
   const openLiveStream = async (categoryId, location) => {
     closeLiveStream();
+    const generation=streamGeneration.current
     try {
       const { data } = await fetchWithAuth('/search/nearby/stream', {
         method: 'POST',
@@ -265,10 +280,10 @@ export default function CustomerDashboard() {
           longitude: location.longitude
         })
       });
-      if (!data.success || !data.data?.url) return;
+      if (generation!==streamGeneration.current || !data.success || !data.data?.url) return;
       const es = new EventSource(`${API_URL}${data.data.url}`);
       liveStreamRef.current = es;
-      setLiveStreamActive(true);
+      es.onopen=()=>setLiveStreamActive(true);
       es.addEventListener('partners', (e) => {
         const list = JSON.parse(e.data);
         setFoundPartners(list);
@@ -315,41 +330,25 @@ export default function CustomerDashboard() {
     setBookingType(type);
     setShowModal(true);
     resetBookingModal();
-    if (categoryId) setSelectedCategory(String(categoryId));
+    const request=++opening.current
+    setPreparing(true)
+    const prefs=JSON.parse(localStorage.getItem('fixmate-pref-'+(user.id??user.email))||'{}')
+    if(type==='scheduled')setNotes(prefs.note||'')
+    if(categoryId){setSelectedCategory(String(categoryId));setBookingStep(1)}
+    const loc=getStoredLocation()
+    setConfirmedLocation(hasCoordinates(loc)?loc:null)
     try {
-      const [cats, addrs] = await Promise.all([
-        fetchWithAuth('/categories'),
-        fetchWithAuth('/addresses')
-      ]);
-      if (cats.data.success) setCategories(cats.data.data);
-      if (addrs.data.success) {
-        const list = addrs.data.data || [];
-        setAddresses(list);
-        if (list.length === 0) setSelectedAddress('');
-        // Preselect the default address (or the first one with a map pin) so the
-        // location step never shows an address without a confirmed location.
-        const preferred = list.find((a) => a.isDefault && hasCoordinates(a))
-          || list.find((a) => a.isDefault)
-          || list.find((a) => hasCoordinates(a))
-          || list[0];
-        if (preferred) {
-          setSelectedAddress(String(preferred.id));
-          if (hasCoordinates(preferred)) {
-            setConfirmedLocation({
-              latitude: Number(preferred.latitude),
-              longitude: Number(preferred.longitude),
-              addressId: preferred.id,
-              name: addressLabel(preferred) || 'Saved address',
-              formattedAddress: [addressLabel(preferred), addressDetails(preferred)].filter(Boolean).join(', ')
-            });
-          }
-        }
-      }
-    } catch (err) {
-      setAddresses([]);
-      setBookingError(err.message || 'Could not load your saved addresses. Please try again.');
-    }
-  };
+      const {data}=await fetchWithAuth('/addresses')
+      if(request!==opening.current)return
+      if(!data.success)throw new Error('Could not load saved addresses')
+      const list=data.data||[]
+      setAddresses(list)
+      const preferred=hasCoordinates(loc)?list.find(a=>sameSpot(a,loc)):list.find(a=>a.isDefault&&hasCoordinates(a))||list.find(hasCoordinates)
+      if(preferred)selectAddress(preferred)
+    }catch(err){
+      if(request===opening.current){setAddresses([]);setBookingError(err.message)}
+    }finally{if(request===opening.current)setPreparing(false)}
+  }
 
   // Keep the ref pointing to the latest openBookingModal
   openBookingModalRef.current = openBookingModal;
@@ -503,7 +502,7 @@ export default function CustomerDashboard() {
   };
 
   /** Use a location picked in the booking location dialog. */
-  const applyBookingLocation = async (loc) => {
+  const applyBookingLocation = (loc) => {
     if (!loc) return;
     setBookingError('');
     const latitude = Number(loc.latitude);
@@ -518,7 +517,8 @@ export default function CustomerDashboard() {
       name: loc.name || 'Selected location',
       formattedAddress: loc.formattedAddress || ''
     });
-    await ensureAddressForLocation(loc);
+    setSelectedAddress('');
+    const existing=findAddressAtLocation(loc);if(existing)selectAddress(existing);
   };
 
   /** Save a pin for a saved address that had no coordinates. */
@@ -561,6 +561,7 @@ export default function CustomerDashboard() {
   // ── Nearby partners search ──
   const handleFindPartners = async (e) => {
     e.preventDefault();
+    if(!(new Date(scheduledDate).getTime()>Date.now())){setBookingError('Choose a future date and time.');return}
     setBookingError('');
     setBookingSuccess('');
     setFoundPartners([]);
@@ -578,20 +579,21 @@ export default function CustomerDashboard() {
       return;
     }
 
+    const current=opening.current
     setSearching(true);
     try {
       setLastSearchLocation(resolved.location);
       const { data } = await fetchWithAuth(
         `/search/nearby?categoryId=${category.id}&latitude=${resolved.location.latitude}&longitude=${resolved.location.longitude}`
       );
+      if(current!==opening.current)return
       if (data.success) {
         setFoundPartners(data.data);
         if (data.data.length === 0) {
           setSearchEmpty(true);
           setSearchEmptyMessage(data.message || '');
-        } else {
-          openLiveStream(category.id, resolved.location);
         }
+        openLiveStream(category.id, resolved.location);
         setBookingStep(3);
       } else {
         setBookingError(data.message || 'No nearby service partners available.');
@@ -604,13 +606,14 @@ export default function CustomerDashboard() {
   };
 
   // ── Create booking ──
-  const handleCreateBooking = async (partner) => {
+  const handleCreateBooking = async (partner, override) => {
     setBookingError('');
     setBookingSuccess('');
     setSavingBooking(true);
     try {
       const isEmergency = bookingType === 'emergency';
-      const addressId = Number(selectedAddress);
+      if(!isEmergency&&!(new Date(scheduledDate).getTime()>Date.now())){setBookingError('Please choose a future time.');return}
+      const addressId = Number(override?.id??selectedAddress);
       if (!Number.isFinite(addressId) || addressId <= 0) {
         setBookingError('Please select a service address before booking.');
         setSavingBooking(false);
@@ -646,16 +649,22 @@ export default function CustomerDashboard() {
       });
 
       if (data.success) {
-        const assigned = data.data?.partnerName;
+        const assigned = data.data?.partnerName || 'Your professional';
+        const bookedAddress=override||addresses.find(a=>String(a.id)===selectedAddress)
+        if(hasCoordinates(bookedAddress)){
+          const location={addressId:bookedAddress.id,latitude:Number(bookedAddress.latitude),longitude:Number(bookedAddress.longitude),name:addressLabel(bookedAddress)||'Service address',formattedAddress:addressDetails(bookedAddress)}
+          window.dispatchEvent(new CustomEvent('fixmate-location-changed',{detail:location}))
+          try{saveStoredLocation(location)}catch{/* Storage may be disabled. Booking succeeded. */}
+        }
         if (isEmergency) {
-          setBookingSuccess(`✅ Emergency booking created\n${assigned} has been notified and is on the way.`);
+          setBookingSuccess(`✅ Emergency booking created\n${assigned} has been notified.`);
         } else {
           setBookingSuccess(`✅ Booking created successfully\nYour request has been sent to ${assigned}.`);
         }
         setTimeout(() => {
           setShowModal(false);
           resetBookingModal();
-          loadBookings();
+          setActiveTab("all"); loadBookings();
         }, 1800);
       } else {
         setBookingError(data.message || 'Failed to create booking');
@@ -673,7 +682,9 @@ export default function CustomerDashboard() {
     setBookingSuccess('');
     setSearching(true);
     try {
-      await handleCreateBooking();
+      const address=selectedAddress?addresses.find(a=>String(a.id)===selectedAddress):hasCoordinates(confirmedLocation)&&await ensureAddressForLocation(confirmedLocation)
+      if(!hasCoordinates(address)){setBookingError('Confirm your location on the map before booking.');return}
+      await handleCreateBooking(undefined,address);
     } finally {
       setSearching(false);
     }
@@ -740,7 +751,7 @@ export default function CustomerDashboard() {
 
   const upcomingBookings = bookings.filter((b) => ['PENDING', 'ACCEPTED'].includes(b.status));
   const activeBookings = bookings.filter((b) => ['ON_WAY', 'ARRIVED', 'IN_PROGRESS'].includes(b.status));
-  const completedBookings = bookings.filter((b) => b.status === 'COMPLETED');
+  const completedBookings = bookings.filter((b) => ['COMPLETED','PAYMENT_PENDING'].includes(b.status));
   const cancelledBookings = bookings.filter((b) => b.status === 'CANCELLED');
   const displayedBookings = activeTab === 'upcoming' ? upcomingBookings
     : activeTab === 'active' ? activeBookings
@@ -748,17 +759,15 @@ export default function CustomerDashboard() {
     : activeTab === 'cancelled' ? cancelledBookings
     : bookings;
 
-  const filteredCategories = categories.filter((c) =>
-    !heroFilter || c.name.toLowerCase().includes(heroFilter.toLowerCase())
-  );
-
-  const selectCategoryFromHero = (c) => {
-    openBookingModal('scheduled', String(c.id));
-  };
-
   // ── Split partners into online and offline ──
-  const onlinePartners = foundPartners.filter((p) => p.active);
-  const offlinePartners = foundPartners.filter((p) => !p.active);
+  const [sort,setSort]=useState('Nearest')
+  const sortedPartners=[...foundPartners].sort((a,b)=>{
+    if(sort==='Lowest rate')return (a.hourlyRate??Infinity)-(b.hourlyRate??Infinity)
+    if(sort==='Top rated')return (b.smartServiceScore??-1)-(a.smartServiceScore??-1)
+    return (a.distanceKm??Infinity)-(b.distanceKm??Infinity)
+  })
+  const onlinePartners = sortedPartners.filter((p) => p.active);
+  const offlinePartners = sortedPartners.filter((p) => !p.active);
 
   const mobileNavigate = (id) => {
     setMobileNav(id);
@@ -767,6 +776,7 @@ export default function CustomerDashboard() {
     else if (id === 'book') openBookingModal();
   };
 
+  const [confirming,setConfirming]=useState(false)
   const goNext = async () => {
     setBookingError('');
     if (bookingStep === 0 && !selectedCategory) {
@@ -780,7 +790,7 @@ export default function CustomerDashboard() {
           setBookingError('Please select or add a service address.');
           return;
         }
-        const saved = await ensureAddressForLocation(confirmedLocation);
+        setConfirming(true);const saved = await ensureAddressForLocation(confirmedLocation);setConfirming(false);
         if (!saved) return;
       } else {
         const picked = addresses.find((a) => String(a.id) === String(selectedAddress));
@@ -799,6 +809,7 @@ export default function CustomerDashboard() {
 
   const goBack = () => {
     setBookingError('');
+    closeLiveStream();
     setBookingStep((s) => Math.max(s - 1, 0));
   };
 
@@ -897,199 +908,23 @@ export default function CustomerDashboard() {
   );
 
   return (
-    <div className="container dashboard-container">
-      {/* ============ Location bar (sub-header) ============ */}
-      {customerLocation && (
-        <div className="location-bar glass-panel">
-          <div className="location-bar-content">
-            <MapPin size={16} className="location-bar-icon" />
-            <div className="location-bar-info">
-              <span className="location-bar-name">{customerLocation.name}</span>
-              {customerLocation.formattedAddress && (
-                <span className="location-bar-coords">{customerLocation.formattedAddress}</span>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ============ Hero ============ */}
-      <section className="hero-section">
-        <h1 className="hero-title">
-          {user?.firstName ? `What do you need help with, ${user.firstName}?` : 'What do you need help with?'}
-        </h1>
-        <p className="hero-subtitle">
-          {customerLocation
-            ? `Showing professionals near ${customerLocation.name}`
-            : 'Set your location to find verified professionals near you'}
-        </p>
-        <div className="hero-search-container">
-          <SmartSearch
-            placeholder="Search for plumbing, mechanic, electrician..."
-            onResultSelect={(entry, categoryName) => {
-              window.dispatchEvent(new CustomEvent('fixmate-search-select', {
-                detail: { entry, categoryName }
-              }))
-            }}
-          />
-          <button type="button" className="btn btn-gradient hero-search-btn" onClick={() => openBookingModal('scheduled')}>
-            Find Services
-          </button>
-        </div>
-        <div className="hero-chips">
-          <button type="button" className="hero-chip" onClick={() => openBookingModal('scheduled')}>📅 Schedule a Service</button>
-          <button type="button" className="hero-chip" onClick={() => openBookingModal('emergency')}>🚨 Emergency Help</button>
-          <button type="button" className="hero-chip" onClick={() => bookingsRef.current?.scrollIntoView({ behavior: 'smooth' })}>📋 My Bookings</button>
-        </div>
-      </section>
-
-      {/* ============ Emergency banner ============ */}
-      <section className="card card-hover" style={{ marginBottom: '1.5rem', borderColor: '#fecaca', background: 'linear-gradient(90deg, #fef2f2, #fff7f7)' }}>
-        <div className="flex items-center justify-between flex-wrap gap-3">
-          <div className="flex items-center gap-3">
-            <div className="stat-icon" style={{ background: 'var(--danger)', color: '#fff' }}>
-              <Siren size={20} />
-            </div>
-            <div>
-              <div style={{ fontWeight: 700, color: 'var(--danger-dark)', fontSize: '1.05rem' }}>Need help right now?</div>
-              <div className="text-secondary" style={{ fontSize: '0.85rem' }}>
-                Find the nearest available professional instantly.
-              </div>
-            </div>
-          </div>
-          <button type="button" className="btn btn-danger" onClick={() => openBookingModal('emergency')}>
-            <Siren size={16} /> Get Emergency Help
-          </button>
-        </div>
-      </section>
-
-      {/* ============ Categories ============ */}
-      <section className="dashboard-content glass-panel" style={{ marginBottom: '1.5rem' }}>
-        <div className="section-head">
-          <div>
-            <div className="section-title">Browse Services</div>
-            <p className="text-secondary" style={{ fontSize: '0.85rem' }}>
-              {heroFilter ? `Matching "${heroFilter}"` : 'Choose a category to find nearby professionals'}
-            </p>
-          </div>
-        </div>
-        {categories.length === 0 ? (
-          <div className="grid-auto-sm">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="skeleton" style={{ height: '110px', borderRadius: 'var(--radius-lg)' }} />
-            ))}
-          </div>
-        ) : filteredCategories.length === 0 ? (
-          <div className="empty-state">
-            <p>No categories match "{heroFilter}". Try a different search.</p>
-          </div>
-        ) : (
-          <div className="category-grid">
-            {filteredCategories.map((c) => (
-              <div key={c.id} className="category-card" onClick={() => selectCategoryFromHero(c)}>
-                <div className="category-icon">
-                  <ServiceIcon categoryName={c.name} size={24} />
-                </div>
-                <div className="category-name">{c.name}</div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
+    <div className="container dashboard-container fm-customer">
+      <CustomerHome user={user} categories={categories} location={customerLocation} book={openBookingModal}
+        change={()=>window.dispatchEvent(new Event('customer-location'))}
+        latest={activeBookings.find(b=>b.status==='ON_WAY')||activeBookings[0]||upcomingBookings.slice().sort((a,b)=>new Date(a.scheduledDate)-new Date(b.scheduledDate))[0]} recent={completedBookings.slice().sort((a,b)=>b.id-a.id)[0]} open={setDetailsBooking}
+        goBookings={()=>mobileNavigate('bookings')} error={categoryError} retry={loadCategories}/>
       {/* ============ Bookings ============ */}
-      <section ref={bookingsRef} className="dashboard-content glass-panel">
-        <div className="section-head">
-          <div>
-            <div className="section-title">My Bookings</div>
-            <p className="text-secondary" style={{ fontSize: '0.85rem' }}>
-              {activeTab === 'active' ? 'Current and upcoming requests' : 'Completed services — leave a review'}
-            </p>
-          </div>
+      <section ref={bookingsRef} className="fm-box fm-history">
+        <div className="fm-line"><h2>My bookings</h2><button onClick={loadBookings}>Refresh</button></div>
+        <div className="fm-filters">
+          {Object.entries({all:bookings,upcoming:upcomingBookings,active:activeBookings,completed:completedBookings,cancelled:cancelledBookings}).map(([id,items])=>
+          <button key={id} aria-pressed={activeTab===id} onClick={()=>setActiveTab(id)}>{id[0].toUpperCase()+id.slice(1)} · {items.length}</button>)}
         </div>
-
-        <div className="tabs">
-          {[
-            { id: 'upcoming', label: 'Upcoming', count: upcomingBookings.length },
-            { id: 'active', label: 'Active', count: activeBookings.length },
-            { id: 'completed', label: 'Completed', count: completedBookings.length },
-            { id: 'cancelled', label: 'Cancelled', count: cancelledBookings.length }
-          ].map((tab) => (
-            <button key={tab.id} type="button" className={`tab-btn ${activeTab === tab.id ? 'tab-btn-active' : ''}`} onClick={() => setActiveTab(tab.id)}>
-              {tab.label}
-              <span className="tab-count">{tab.count}</span>
-            </button>
-          ))}
-        </div>
-
-        {loading ? (
-          <SkeletonList count={3} />
-        ) : displayedBookings.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-icon"><Briefcase size={22} /></div>
-            <h4>No bookings here yet</h4>
-            <p>
-              {activeTab === 'active'
-                ? 'When you book a service partner, your active requests will appear here.'
-                : 'Completed services will appear here with a review option.'}
-            </p>
-            <button type="button" className="btn btn-primary" onClick={() => openBookingModal()}>
-              <Plus size={16} /> Book a Service
-            </button>
-          </div>
-        ) : (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Service</th>
-                  <th>Partner</th>
-                  <th>Status</th>
-                  <th>Date</th>
-                  <th>Amount</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayedBookings.map((b) => (
-                  <tr key={b.id}>
-                    <td>
-                      <span className="font-semibold">#{b.id}</span>
-                      {b.emergency && <span className="status-badge status-emergency" style={{ marginLeft: '0.5rem' }}>EMERGENCY</span>}
-                    </td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <ServiceIcon categoryName={b.categoryName} size={15} />
-                        <span>{b.categoryName || 'Service'}</span>
-                      </div>
-                    </td>
-                    <td>{b.partnerName || '—'}</td>
-                    <td>
-                      <span className={`status-badge status-${b.status === 'IN_PROGRESS' ? 'in_progress' : b.status.toLowerCase()}`}>
-                        {b.status.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td>{b.scheduledDate ? new Date(b.scheduledDate).toLocaleDateString() : '—'}</td>
-                    <td className="text-secondary">{b.totalAmount != null ? `₹${Number(b.totalAmount).toFixed(2)}` : '—'}</td>
-                    <td>
-                      <div className="flex gap-2 flex-wrap">
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setDetailsBooking(b)}>
-                          Track
-                        </button>
-                        {activeTab === 'completed' && b.paymentStatus !== 'SUCCESS' && (
-                          <button type="button" className="btn btn-primary btn-sm" onClick={() => setDetailsBooking(b)}>
-                            Pay
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {listError&&<p role="alert">Unable to update bookings. Try refreshing.</p>}
+        {loading?<SkeletonList count={3}/>:displayedBookings.length?displayedBookings.map(b=>{
+          const c=categories.find(c=>c.id===b.categoryId||c.name===b.categoryName)
+          return <BookingRow key={b.id} b={b} open={setDetailsBooking} again={c?()=>openBookingModal('scheduled',c.id):null}/>
+        }):!listError&&<div className="fm-empty"><Briefcase size={23}/>No {activeTab==='all'?'':activeTab} bookings yet<button className="btn btn-primary" onClick={()=>openBookingModal()}><Plus size={16}/>Book a service</button></div>}
       </section>
 
       {/* ============ Mobile bottom nav ============ */}
@@ -1106,8 +941,8 @@ export default function CustomerDashboard() {
       {/* ============ Booking modal (stepper journey) ============ */}
       <Modal
         open={showModal}
-        onClose={() => setShowModal(false)}
-        title={bookingType === 'emergency' ? '🚨 Emergency Help' : 'Book a Service'}
+        onClose={() => {if(savingBooking||bookingSuccess)return;opening.current++;closeLiveStream();setShowModal(false)}}
+        title={bookingType === 'emergency' ? 'Urgent help' : categories.find(c=>String(c.id)===selectedCategory)?.name||'Book a service'}
         subtitle={bookingType === 'emergency'
           ? 'We will find the nearest available partner for you instantly.'
           : 'Find nearby professionals and choose who you want.'}
@@ -1118,14 +953,14 @@ export default function CustomerDashboard() {
           <button
             type="button"
             className={`btn ${bookingType === 'scheduled' ? 'btn-primary' : 'btn-secondary'}`}
-            onClick={() => { setBookingType('scheduled'); resetBookingModal(); }}
+            disabled={!!bookingSuccess||savingBooking||searching} onClick={() => { openBookingModal('scheduled',selectedCategory); }}
           >
             <CalendarDays size={16} /> Scheduled
           </button>
           <button
             type="button"
             className={`btn ${bookingType === 'emergency' ? 'btn-danger' : 'btn-secondary'}`}
-            onClick={() => { setBookingType('emergency'); resetBookingModal(); }}
+            disabled={!!bookingSuccess||savingBooking||searching} onClick={() => { openBookingModal('emergency',selectedCategory); }}
           >
             <Siren size={16} /> Emergency
           </button>
@@ -1136,7 +971,7 @@ export default function CustomerDashboard() {
         {bookingError && <div className="alert alert-danger">{bookingError}</div>}
         {bookingSuccess && <div className="alert alert-success">{bookingSuccess}</div>}
 
-        {searching ? (
+        {bookingSuccess?null:preparing?<SkeletonList count={2}/>:searching ? (
           <div className="searching-panel">
             <div className="searching-radar">
               <span className="spinner" style={{ width: '1.6rem', height: '1.6rem', borderWidth: '3px' }} />
@@ -1156,26 +991,10 @@ export default function CustomerDashboard() {
             {bookingStep === 0 && (
               <div>
                 <div className="form-label">Choose a service</div>
-                <div className="category-grid">
-                  {categories.map((c) => (
-                    <div
-                      key={c.id}
-                      className={`category-card ${selectedCategory === String(c.id) ? 'card-selected' : ''}`}
-                      onClick={() => setSelectedCategory(String(c.id))}
-                    >
-                      <div className="category-icon">
-                        <ServiceIcon categoryName={c.name} size={22} />
-                      </div>
-                      <div className="category-name">{c.name}</div>
-                    </div>
-                  ))}
+                <div className="fm-grid fm-choices">
+                  {categories.map(c=><button key={c.id} className="fm-tile fm-pick" onClick={()=>{setBookingError('');setSelectedCategory(String(c.id));setBookingStep(1)}}><Artwork name={c.name}/>{c.name}</button>)}
                 </div>
-                <div className="modal-actions">
-                  <button type="button" className="btn btn-outline" onClick={() => setShowModal(false)}>Cancel</button>
-                  <button type="button" className="btn btn-primary" onClick={goNext}>
-                    Continue <ChevronRight size={16} />
-                  </button>
-                </div>
+                {!categories.length&&<button className="btn btn-secondary" onClick={loadCategories}>Reload services</button>}
               </div>
             )}
 
@@ -1351,7 +1170,7 @@ export default function CustomerDashboard() {
                       <Siren size={16} /> {savingBooking ? 'Assigning...' : 'Book Emergency Help'}
                     </button>
                   ) : (
-                    <button type="button" className="btn btn-primary" onClick={goNext}>
+                    <button type="button" className="btn btn-primary" disabled={confirming} onClick={goNext}>
                       Continue <ChevronRight size={16} />
                     </button>
                   )}
@@ -1363,7 +1182,13 @@ export default function CustomerDashboard() {
             {bookingStep === 2 && bookingType === 'scheduled' && (
               <div>
                 <div className="form-group">
-                  <label className="form-label">Scheduled Date & Time</label>
+                  <label className="form-label">When should your professional arrive?</label>
+                  <div className="fm-filters">{['In one hour','Tomorrow, 10 am','Tomorrow, 4 pm'].map((label,i)=><button type="button" key={label} onClick={()=>{
+                    const d=new Date()
+                    if(i){d.setDate(d.getDate()+1);d.setHours(i===1?10:16,0)}else d.setHours(d.getHours()+1)
+                    setScheduledDate(new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16))
+                    setBookingError('')
+                  }}>{label}</button>)}</div>
                   <input
                     type="datetime-local" className="form-input"
                     value={scheduledDate} onChange={(e) => setScheduledDate(e.target.value)}
@@ -1397,11 +1222,12 @@ export default function CustomerDashboard() {
                       {liveStreamActive && <span className="status-badge status-live">🟢 LIVE</span>}
                     </div>
                     <p className="text-secondary" style={{ fontSize: '0.8rem' }}>
-                      Sorted by distance from your location{liveStreamActive ? ' · updates automatically' : ''}
+                      Online professionals first{liveStreamActive ? ' · updates automatically' : ''}
                     </p>
                   </div>
                 </div>
 
+                {!searchEmpty&&<div className="fm-filters">{['Nearest','Lowest rate','Top rated'].map(label=><button key={label} aria-pressed={sort===label} onClick={()=>setSort(label)}>{label}</button>)}</div>}
                 {searchEmpty ? (
                   <div className="empty-state">
                     <div className="empty-icon"><MapPin size={22} /></div>
@@ -1415,7 +1241,7 @@ export default function CustomerDashboard() {
                       </p>
                     )}
                     <div className="flex gap-2" style={{ justifyContent: 'center' }}>
-                      <button type="button" className="btn btn-outline btn-sm" onClick={() => { setSearchEmpty(false); setSearchEmptyMessage(''); setBookingStep(2); }}>
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => { closeLiveStream();setSearchEmpty(false); setSearchEmptyMessage(''); setBookingStep(2); }}>
                         ↺ Try a different search
                       </button>
                     </div>
@@ -1485,7 +1311,7 @@ export default function CustomerDashboard() {
                 <div className="grid grid-2" style={{ gap: '0.75rem', marginBottom: '0.5rem' }}>
                   {[
                     { label: 'Service', value: categories.find((c) => c.id === Number(selectedCategory))?.name || '—' },
-                    { label: 'Booking Type', value: 'Scheduled' },
+                    { label: 'Service address', value: confirmedLocation?.formattedAddress||confirmedLocation?.name||addressLabel(addresses.find(a=>String(a.id)===selectedAddress)) },
                     { label: 'Date & Time', value: scheduledDate ? new Date(scheduledDate).toLocaleString() : '—' },
                     { label: 'Estimated Cost', value: `₹${selectedPartner.hourlyRate ?? 0}/hr` }
                   ].map((row) => (
@@ -1662,7 +1488,7 @@ export default function CustomerDashboard() {
           booking={detailsBooking}
           onClose={() => setDetailsBooking(null)}
           onStatusUpdate={(updated) => {
-            setDetailsBooking(updated)
+            bookingRequest.current++;setDetailsBooking(updated)
             setBookings(prev => prev.map(b => b.id === updated.id ? updated : b))
           }}
         />
@@ -1701,6 +1527,7 @@ export default function CustomerDashboard() {
         onClose={() => setBookingLocationModalOpen(false)}
         onSelect={(loc) => {
           setBookingLocationModalOpen(false)
+          if(!loc){setSelectedAddress('');window.dispatchEvent(new Event('fixmate-location-cleared'))}
           if (loc) {
             setCustomerLocation(loc)
             saveStoredLocation(loc)

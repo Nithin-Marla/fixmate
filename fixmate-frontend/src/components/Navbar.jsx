@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { Wrench, LogOut, LayoutDashboard, User, Trash2, X, Pencil, Check, RotateCcw, MapPin } from 'lucide-react'
+import { Heart, CalendarDays, LogOut, LayoutDashboard, User, Trash2, X, Pencil, Check, RotateCcw, MapPin } from 'lucide-react'
 import { fetchWithAuth } from '../api'
 import { getStoredLocation, saveStoredLocation } from '../utils/locationStorage'
 import LocationModal from './LocationModal'
@@ -50,6 +50,24 @@ export default function Navbar() {
     }
   }
 
+  const prefKey='fixmate-pref-'+(user?.id??user?.email)
+  const initials=(user?.firstName?.[0]||'')+(user?.lastName?.[0]||'')
+  const [note,setNote]=useState(()=>JSON.parse(localStorage.getItem(prefKey)||'{}').note||'')
+  const [avatar,setAvatar]=useState(()=>localStorage.getItem(prefKey+'-avatar')||'')
+  const [saved,setSaved]=useState(false)
+  const visit=detail=>{setMenuOpen(false);window.dispatchEvent(new CustomEvent('customer-nav',{detail}))}
+  useEffect(()=>{
+    const open=()=>setLocationModalOpen(true)
+    const sync=event=>setSelectedLocation(event.detail||null)
+    window.addEventListener('customer-location',open)
+    window.addEventListener('fixmate-location-changed',sync)
+    window.addEventListener('fixmate-location-cleared',sync)
+    return ()=>{
+      window.removeEventListener('customer-location',open)
+      window.removeEventListener('fixmate-location-changed',sync)
+      window.removeEventListener('fixmate-location-cleared',sync)
+    }
+  },[])
   // Close dropdown on outside click
   useEffect(() => {
     if (!menuOpen) return
@@ -226,10 +244,7 @@ export default function Navbar() {
       <header className="navbar-glass">
         <div className="container navbar-container">
           <Link to={token ? '/' : '/login'} className="navbar-brand">
-            <span className="brand-logo">
-              <Wrench size={20} />
-            </span>
-            <span className="brand-text">FixMate</span>
+            <img src="/favicon.svg" width="35" alt=""/><span>Fix<b style={{color:'var(--primary)'}}>Mate</b></span>
           </Link>
 
           <nav className="navbar-nav" aria-label="Main navigation">
@@ -241,9 +256,11 @@ export default function Navbar() {
             ) : (
               <>
                 {role === 'ROLE_CUSTOMER' && (
-                  <Link to="/customer/dashboard" className="nav-link nav-link-with-icon">
-                    <LayoutDashboard size={15} /> Dashboard
-                  </Link>
+                  <div className="fm-nav">
+                    <button onClick={()=>visit('Home')}><LayoutDashboard size={17}/>Home</button>
+                    <button onClick={()=>visit('Bookings')}><CalendarDays size={17}/>Bookings</button>
+                    <button onClick={()=>visit('Saved')}><Heart size={17}/>Saved</button>
+                  </div>
                 )}
                 {role === 'ROLE_SERVICE_PARTNER' && (
                   <Link to="/partner/dashboard" className="nav-link nav-link-with-icon">
@@ -271,13 +288,6 @@ export default function Navbar() {
                   </button>
                 )}
 
-                {/* ── Greeting (customers on dashboard) ─────────── */}
-                {role === 'ROLE_CUSTOMER' && location.pathname === '/customer/dashboard' && displayUser?.firstName && (
-                  <span className="nav-greeting">
-                    Hello, {displayUser.firstName}
-                  </span>
-                )}
-
                 {/* ── Theme toggle ──────────────────────────────────── */}
                 <ThemeToggle />
 
@@ -289,14 +299,14 @@ export default function Navbar() {
                     aria-label="Profile menu"
                     aria-expanded={menuOpen}
                   >
-                    <User size={18} />
+                    {avatar||initials.toUpperCase()||<User size={18}/>}
                   </button>
 
                   {menuOpen && (
                     <div className="profile-dropdown">
                       <div className="profile-dropdown-header">
                         <div className="profile-avatar">
-                          {displayUser ? `${(displayUser.firstName || '')[0] || ''}${(displayUser.lastName || '')[0] || ''}`.toUpperCase() : '?'}
+                          {avatar||initials.toUpperCase()}
                         </div>
                         <div className="profile-info">
                           <span className="profile-name">{displayUser?.firstName} {displayUser?.lastName}</span>
@@ -359,6 +369,18 @@ export default function Navbar() {
 
                       <div className="profile-dropdown-divider" />
 
+                      {role==='ROLE_CUSTOMER'&&<>
+                        <button className="profile-dropdown-item" onClick={()=>{setMenuOpen(false);setLocationModalOpen(true)}}><MapPin size={16}/>Manage locations</button>
+                        <button className="profile-dropdown-item" onClick={()=>visit('Saved')}><Heart size={16}/>Saved services</button>
+                        <div className="fm-prefs">
+                        <span>Profile icon on this device</span>
+                        <div className="fm-icons">{['','🧑‍💻','🦊','🐼','🌻','🚀'].map(icon=><button key={icon} aria-pressed={avatar===icon} onClick={()=>{setAvatar(icon);localStorage.setItem(prefKey+'-avatar',icon)}}>{icon||initials.toUpperCase()}</button>)}</div>
+                        <label>Default service instructions
+                        <textarea value={note} maxLength={180} onChange={e=>{setNote(e.target.value);setSaved(false)}} placeholder="Please call before arriving" className="form-input"/></label>
+                        <small>Saved on this device and added to scheduled bookings. Review before confirming.</small>
+                        <button className="btn btn-secondary btn-sm" onClick={()=>{localStorage.setItem(prefKey,JSON.stringify({note}));setSaved(true)}}>{saved?'Saved ✓':'Save instructions'}</button>
+                        </div>
+                      </>}
                       <button className="profile-dropdown-item profile-logout" onClick={handleLogout}>
                         <LogOut size={16} /> Logout
                       </button>

@@ -64,3 +64,13 @@ test('coordinates on the equator or prime meridian are valid', () => {
   saveStoredLocation(point)
   assert.deepEqual(getStoredLocation(), point)
 })
+
+test('switching accounts keeps the selected location private to each account',()=>{
+ storage.setItem('user',JSON.stringify({id:1}))
+ const point={latitude:17.4,longitude:78.5}
+ saveStoredLocation(point)
+ storage.setItem('user',JSON.stringify({id:2}))
+ assert.equal(getStoredLocation(),null)
+ storage.setItem('user',JSON.stringify({id:1}))
+ assert.deepEqual(getStoredLocation(),point)
+})

@@ -2,10 +2,13 @@ import React from 'react'
 import {
   Wrench, PlugZap, Droplets, Snowflake, Hammer, Sparkles, Car, Paintbrush,
   ShieldCheck, WashingMachine, Sofa, Bug, Scissors, Wifi, Gamepad2,
-  Stethoscope, GraduationCap, Briefcase, PawPrint, Flower2, ChefHat, Truck, HelpCircle
+  Stethoscope, GraduationCap, Briefcase, PawPrint, Flower2, ChefHat, Truck, KeyRound, Fuel, BatteryCharging, Bike, House, Construction, TrafficCone
 } from 'lucide-react'
 
 const CATEGORY_ICONS = {
+  'home cleaning': Sparkles, 'roofing & waterproofing': House, 'home renovation': Construction,
+  'bike repair & tyre puncture': Bike, 'car breakdown & repair': Car, 'towing service': Truck,
+  'battery jumpstart': BatteryCharging, 'emergency fuel delivery': Fuel, 'roadside assistance': TrafficCone, 'emergency locksmith': KeyRound,
   mechanic: Wrench,
   electrical: PlugZap,
   plumbing: Droplets,
@@ -42,6 +45,6 @@ const CATEGORY_ICONS = {
  */
 export default function ServiceIcon({ categoryName = '', size = 22, ...rest }) {
   const key = String(categoryName || '').toLowerCase().trim();
-  const Icon = CATEGORY_ICONS[key] || (key.startsWith('ac') ? Snowflake : HelpCircle);
+  const Icon = CATEGORY_ICONS[key] || (key.startsWith('ac') ? Snowflake : Wrench);
   return <Icon size={size} {...rest} />;
 }

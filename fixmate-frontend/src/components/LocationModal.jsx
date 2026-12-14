@@ -5,7 +5,7 @@ import { reverseGeocode, forwardGeocode } from '../utils/reverseGeocode'
 import MapSelector from './MapSelector'
 import { fetchWithAuth } from '../api'
 import './LocationModal.css'
-import { RECENT_KEY, getStoredLocation, clearStoredLocation } from '../utils/locationStorage'
+import { recentKey, getStoredLocation, clearStoredLocation } from '../utils/locationStorage'
 
 /**
  * LocationModal — professional location selector.
@@ -36,7 +36,7 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
   useEffect(() => {
     if (open) {
       try {
-        const raw = localStorage.getItem(RECENT_KEY)
+        const raw = localStorage.getItem(recentKey())
         setRecentLocations(raw ? JSON.parse(raw) : [])
       } catch { setRecentLocations([]) }
       setQuery('')
@@ -81,12 +81,12 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
   }, [query])
 
   const handleSelectResult = useCallback((result) => {
-    onSelect({ latitude: result.latitude, longitude: result.longitude, name: result.name, formattedAddress: result.formattedAddress })
+    onSelect(result)
     onClose()
   }, [onSelect, onClose])
 
   const handleSelectRecent = useCallback((loc) => {
-    onSelect({ latitude: loc.latitude, longitude: loc.longitude, name: loc.name, formattedAddress: loc.formattedAddress })
+    onSelect(loc)
     onClose()
   }, [onSelect, onClose])
 
@@ -216,7 +216,9 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
                     className="location-option-content"
                     style={{ flex: 1, display: 'flex', alignItems: 'center', background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left' }}
                     onClick={() => {
+                      if(addr.latitude==null||addr.longitude==null){setMapOpen(true);return}
                       onSelect({
+                        addressId: addr.id,
                         latitude: addr.latitude,
                         longitude: addr.longitude,
                         name: addr.street,
@@ -264,7 +266,7 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
             <div className="location-section">
               <div className="location-section-header">
                 <div className="location-section-title"><Clock size={14} /> Recent locations</div>
-                <button className="location-section-action" onClick={() => { localStorage.removeItem(RECENT_KEY); setRecentLocations([]) }}>
+                <button className="location-section-action" onClick={() => { localStorage.removeItem(recentKey()); setRecentLocations([]) }}>
                   <Trash2 size={12} /> Clear
                 </button>
               </div>
@@ -310,7 +312,7 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
       <MapSelector
         open={mapOpen}
         onClose={() => setMapOpen(false)}
-        onSelect={(loc) => { onSelect(loc); onClose() }}
+        onSelect={(loc) => { setMapOpen(false); onSelect(loc); onClose() }}
       />
     </div>
   )

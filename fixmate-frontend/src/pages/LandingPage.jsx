@@ -50,6 +50,7 @@ export default function LandingPage() {
 
   function remember() {
     sessionStorage.setItem('fixmate-booking-category', choice.category)
+    sessionStorage.setItem('fixmate-booking-term', choice.name)
   }
 
   return (

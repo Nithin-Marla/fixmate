@@ -1,173 +1,131 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import 'leaflet/dist/leaflet.css';
-import L from 'leaflet';
-import { API_URL, fetchWithAuth } from '../api';
+import { useState, useEffect, useMemo } from 'react'
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
+import 'leaflet/dist/leaflet.css'
+import L from 'leaflet'
+import { API_URL, fetchWithAuth } from '../api'
+import './LiveTrackingMap.css'
 
-// Create custom icons
-const createIcon = (color, svgPath) => new L.DivIcon({
-  html: `<div style="background-color: ${color}; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); border: 2px solid white;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            ${svgPath}
-          </svg>
-         </div>`,
-  className: 'custom-leaflet-icon',
-  iconSize: [32, 32],
-  iconAnchor: [16, 32],
-  popupAnchor: [0, -32]
-});
-
-const customerIcon = createIcon('#3b82f6', '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle>');
-const partnerIcon = createIcon('#10b981', '<path d="M5 12h14"></path><path d="M12 5v14"></path><path d="M12 12l7 -7"></path><path d="M12 12l-7 -7"></path><path d="M12 12l7 7"></path><path d="M12 12l-7 7"></path>'); // Star/Car shape
-
-const LiveTrackingMap = ({ booking, onClose }) => {
-  const [partnerLocation, setPartnerLocation] = useState(null);
-  const [lastUpdated, setLastUpdated] = useState(null);
-  const [streamError, setStreamError] = useState(null);
-  const eventSourceRef = useRef(null);
-  
-  const customerLat = booking.customerLatitude;
-  const customerLon = booking.customerLongitude;
-  
+function point(lat, lng) {
+  return Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180 &&
+    (lat || lng)
+    ? L.latLng(lat, lng)
+    : null
+}
+function icon(label, color) {
+  return L.divIcon({
+    className: 'fm-marker',
+    html: '<span style="background:' + color + '">' + label + '</span>',
+    iconSize: [44, 30],
+    iconAnchor: [22, 15],
+  })
+}
+const home = icon('You', '#185be0'),
+  pro = icon('Pro', '#00745e')
+function Fit({ destination, partner }) {
+  const map = useMap()
   useEffect(() => {
-    // Initial partner location from booking if available
-    if (booking.partnerLatitude && booking.partnerLongitude) {
-      setPartnerLocation([booking.partnerLatitude, booking.partnerLongitude]);
-      if (booking.partnerLocationUpdatedAt) {
-        setLastUpdated(new Date(booking.partnerLocationUpdatedAt));
+    if (partner) map.fitBounds([destination, partner], { padding: [45, 45], maxZoom: 16 })
+    else map.setView(destination, 15)
+  }, [map, destination, partner])
+  return null
+}
+export default function LiveTrackingMap({ booking }) {
+  const [fix, setFix] = useState(null)
+  const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const [now, setNow] = useState(Date.now)
+  const destination = useMemo(
+    () => point(booking.customerLatitude, booking.customerLongitude),
+    [booking.customerLatitude, booking.customerLongitude],
+  )
+  const partner = useMemo(
+    () => fix?.position || point(booking.partnerLatitude, booking.partnerLongitude),
+    [fix, booking.partnerLatitude, booking.partnerLongitude],
+  )
+  useEffect(() => {
+    let closed = false,
+      stream
+    const timer = setInterval(() => setNow(Date.now()), 10000)
+    async function connect() {
+      try {
+        setError(false)
+        const { data } = await fetchWithAuth('/bookings/' + booking.id + '/tracking/stream', {
+          method: 'POST',
+        })
+        if (closed) return
+        const url = data.data?.url
+        if (!url?.startsWith('/bookings/tracking/stream/')) throw new Error('Unavailable')
+        stream = new EventSource(API_URL + url)
+        stream.addEventListener('location-update', (event) => {
+          try {
+            const { latitude, longitude } = JSON.parse(event.data)
+            const position = point(latitude, longitude)
+            if (position) {
+              setFix({ position, time: Date.now() })
+              setError(false)
+            }
+          } catch {
+            setError(true)
+          }
+        })
+        stream.onerror = () => {
+          stream.close()
+          setError(true)
+        }
+      } catch {
+        if (!closed) setError(true)
       }
     }
-  }, [booking]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    const startTracking = async () => {
-      try {
-        const { data } = await fetchWithAuth(`/bookings/${booking.id}/tracking/stream`, { method: 'POST' });
-        if (!mounted) return;
-        
-        const { url } = data;
-        const sse = new EventSource(`${API_URL}${url}`);
-        eventSourceRef.current = sse;
-        
-        sse.addEventListener('location-update', (event) => {
-          const loc = JSON.parse(event.data);
-          setPartnerLocation([loc.latitude, loc.longitude]);
-          setLastUpdated(new Date());
-          setStreamError(null);
-        });
-        
-        sse.onerror = () => {
-          console.warn("SSE connection error");
-          setStreamError("Connection lost. Reconnecting...");
-          // EventSource auto-reconnects, but we can manage state
-        };
-        
-      } catch (err) {
-        if (mounted) setStreamError("Failed to start tracking session.");
-        console.error(err);
-      }
-    };
-    
-    startTracking();
-    
+    connect()
     return () => {
-      mounted = false;
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-      }
-    };
-  }, [booking.id]);
-
-  // Calculate distance in km
-  const calculateDistance = (lat1, lon1, lat2, lon2) => {
-    if (!lat1 || !lon1 || !lat2 || !lon2) return null;
-    const R = 6371; // km
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-              Math.sin(dLon/2) * Math.sin(dLon/2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-    return (R * c).toFixed(1);
-  };
-  
-  const distance = partnerLocation ? calculateDistance(customerLat, customerLon, partnerLocation[0], partnerLocation[1]) : null;
-
+      closed = true
+      stream?.close()
+      clearInterval(timer)
+    }
+  }, [booking.id, attempt])
+  const fresh = fix && !error && now - fix.time < 60000
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-      <div className="bg-base-100 rounded-xl overflow-hidden w-full max-w-3xl flex flex-col h-[80vh] shadow-xl">
-        
-        {/* Header */}
-        <div className="p-4 border-b border-base-200 flex justify-between items-center bg-base-100 relative z-10">
-          <div>
-            <h3 className="text-lg font-bold flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-info animate-pulse"></span>
-              Live Tracking
-            </h3>
-            <p className="text-sm text-base-content/70">
-              {booking.partner.firstName} is on the way
-            </p>
-          </div>
-          <button onClick={onClose} className="btn btn-sm btn-ghost btn-circle">✕</button>
-        </div>
-        
-        {/* Map */}
-        <div className="flex-1 relative bg-base-200">
-          {!customerLat || !customerLon ? (
-            <div className="absolute inset-0 flex items-center justify-center p-4 text-center">
-              <div>
-                <p className="text-lg font-semibold">Location Data Unavailable</p>
-                <p className="text-sm text-base-content/70">We don't have the exact coordinates for your address.</p>
-              </div>
-            </div>
-          ) : (
-            <MapContainer 
-              center={[customerLat, customerLon]} 
-              zoom={13} 
-              style={{ width: '100%', height: '100%' }}
-              zoomControl={false}
-            >
-              <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-              
-              <Marker position={[customerLat, customerLon]} icon={customerIcon}>
-                <Popup>Your Location</Popup>
-              </Marker>
-              
-              {partnerLocation && (
-                <Marker position={partnerLocation} icon={partnerIcon}>
-                  <Popup>{booking.partner.firstName}</Popup>
-                </Marker>
-              )}
-            </MapContainer>
+    <section className="fm-tracker">
+      <strong>{booking.partnerName || 'Your professional'} is on the way</strong>
+      {destination ? (
+        <MapContainer center={destination} zoom={15} scrollWheelZoom={false} style={{ height: 245 }}>
+          <TileLayer
+            url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          />
+          <Fit destination={destination} partner={partner} />
+          <Marker position={destination} icon={home}>
+            <Popup>Service address</Popup>
+          </Marker>
+          {partner && (
+            <Marker position={partner} icon={pro}>
+              <Popup>
+                {booking.partnerName} · {fresh ? 'Live' : 'Last known position'}
+              </Popup>
+            </Marker>
           )}
-          
-          {/* Status Overlay */}
-          {streamError && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-error text-white px-4 py-2 rounded-full text-sm font-semibold shadow-lg z-[400]">
-              {streamError}
-            </div>
-          )}
-        </div>
-        
-        {/* Footer Info */}
-        <div className="p-4 bg-base-100 border-t border-base-200 grid grid-cols-2 gap-4">
-          <div className="flex flex-col">
-            <span className="text-xs font-bold text-base-content/50 uppercase tracking-wider">Distance</span>
-            <span className="text-lg font-bold">{distance ? `${distance} km` : 'Calculating...'}</span>
-          </div>
-          <div className="flex flex-col">
-            <span className="text-xs font-bold text-base-content/50 uppercase tracking-wider">Last Updated</span>
-            <span className="text-lg font-bold text-info">
-              {lastUpdated ? lastUpdated.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'}) : 'Waiting for signal...'}
-            </span>
-          </div>
-        </div>
-        
+        </MapContainer>
+      ) : (
+        <p>Service address coordinates unavailable.</p>
+      )}
+      <div role="status">
+        {fresh ? 'Live GPS' : partner ? 'Last known position' : 'Waiting for GPS'}
+        {fix && ' · Received ' + new Date(fix.time).toLocaleTimeString()}
       </div>
-    </div>
-  );
-};
-
-export default LiveTrackingMap;
+      {destination && partner && (
+        <small>{(destination.distanceTo(partner) / 1000).toFixed(1)} km straight-line distance</small>
+      )}
+      {error && (
+        <div>
+          Tracking disconnected.{' '}
+          <button className="btn btn-secondary btn-sm" onClick={() => setAttempt((n) => n + 1)}>
+            Reconnect
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}

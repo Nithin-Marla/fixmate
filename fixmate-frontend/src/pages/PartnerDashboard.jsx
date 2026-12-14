@@ -142,20 +142,8 @@ export default function PartnerDashboard() {
   }, []);
 
   // Live Tracking logic for active bookings
-  const trackingWatchId = useRef(null);
-  const activeTrackingBookingId = useRef(null);
-  const LIVE_TRACKING_INTERVAL_MS = 5000;
-  const lastTrackingPushTime = useRef(0);
-
-  useEffect(() => {
-    return () => {
-      if (trackingWatchId.current) {
-        navigator.geolocation.clearWatch(trackingWatchId.current);
-        trackingWatchId.current = null;
-      }
-    };
-  }, []);
-
+  const trackingId=bookings.find(b=>b.status==='ON_WAY')?.id
+  const [sharing,setSharing]=useState('')
   // Reverse geocode live coordinates to show a human-readable address
   useEffect(() => {
     if (!liveCoords) { setLocationAddress(null); return; }
@@ -166,44 +154,23 @@ export default function PartnerDashboard() {
     return () => { cancelled = true; };
   }, [liveCoords]);
 
-  useEffect(() => {
-    const activeBooking = bookings.find(b => b.status === 'ON_WAY');
-    if (activeBooking) {
-      if (activeTrackingBookingId.current !== activeBooking.id) {
-        activeTrackingBookingId.current = activeBooking.id;
-        
-        const pushTrackingLocation = async (lat, lon) => {
-          const now = Date.now();
-          if (now - lastTrackingPushTime.current < LIVE_TRACKING_INTERVAL_MS) {
-            return; 
-          }
-          lastTrackingPushTime.current = now;
-          try {
-            await fetchWithAuth(`/bookings/${activeBooking.id}/location`, {
-              method: 'POST',
-              body: JSON.stringify({ latitude: lat, longitude: lon })
-            });
-          } catch (e) {
-            console.error("Failed to push live tracking location", e);
-          }
-        };
-
-        if (navigator.geolocation) {
-          trackingWatchId.current = navigator.geolocation.watchPosition(
-            (pos) => pushTrackingLocation(pos.coords.latitude, pos.coords.longitude),
-            (err) => console.error("Tracking watch error:", err),
-            { enableHighAccuracy: true }
-          );
-        }
-      }
-    } else {
-      if (trackingWatchId.current) {
-        navigator.geolocation.clearWatch(trackingWatchId.current);
-        trackingWatchId.current = null;
-      }
-      activeTrackingBookingId.current = null;
-    }
-  }, [bookings]);
+  useEffect(()=>{
+    if(!trackingId)return
+    if(!navigator.geolocation){setSharing('GPS unavailable');return}
+    let closed=false, lastPush=0
+    setSharing('Waiting for GPS…')
+    const watch=navigator.geolocation.watchPosition(async ({coords})=>{
+      if(closed||Date.now()-lastPush<5000)return
+      lastPush=Date.now()
+      try{
+        const {data}=await fetchWithAuth('/bookings/'+trackingId+'/location',{
+          method:'POST',body:JSON.stringify({latitude:coords.latitude,longitude:coords.longitude})
+        })
+        if(!closed)setSharing(data.success?'GPS sent at '+new Date().toLocaleTimeString():'GPS update failed')
+      }catch{if(!closed)setSharing('GPS update failed')}
+    },()=>{if(!closed)setSharing('Check GPS permissions')},{enableHighAccuracy:true})
+    return ()=>{closed=true;navigator.geolocation.clearWatch(watch)}
+  },[trackingId])
 
   const loadCategories = async () => {
     try {
@@ -611,8 +578,10 @@ export default function PartnerDashboard() {
         <div className="flex flex-col gap-2">
           <div className="text-xs text-info flex items-center gap-1 font-semibold mb-1">
              <span className="w-2 h-2 rounded-full bg-info animate-pulse"></span>
-             Live Location Sharing [Active]
+             {trackingId===b.id?sharing:'Location sharing paused'}
           </div>
+          {Number.isFinite(b.customerLatitude)&&Number.isFinite(b.customerLongitude)&&
+            <a className="btn btn-primary btn-sm" target="_blank" rel="noopener noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination='+b.customerLatitude+','+b.customerLongitude}>Directions ↗</a>}
           <button onClick={() => updateStatus(b.id, 'ARRIVED')} className="btn btn-accent btn-sm">
             Arrived
           </button>

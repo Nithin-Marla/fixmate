@@ -1,3 +1,4 @@
+import {getStoredLocation} from '../utils/locationStorage'
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
@@ -89,18 +90,10 @@ export default function MapSelector({ open, onClose, onSelect }) {
   const geocodeTimeoutRef = useRef(null)
 
   // Start centered on user's stored/current location if available
-  const [initialCenter, setInitialCenter] = useState(DEFAULT_CENTER)
+  const loc = getStoredLocation()
+  const initialCenter = loc ? [loc.latitude,loc.longitude] : DEFAULT_CENTER
   useEffect(() => {
     if (!open) return
-    try {
-      const raw = localStorage.getItem('fixmate_selected_location')
-      if (raw) {
-        const loc = JSON.parse(raw)
-        if (loc?.latitude && loc?.longitude) {
-          setInitialCenter([loc.latitude, loc.longitude])
-        }
-      }
-    } catch { /* ignore */ }
     setMarkerPos(null)
     setAddress(null)
     setGeoError('')
@@ -233,10 +226,10 @@ export default function MapSelector({ open, onClose, onSelect }) {
             zoom={DEFAULT_ZOOM}
             className="leaflet-map"
             zoomControl={false}
-            attributionControl={false}
+            attributionControl={true}
           >
             <TileLayer
-              url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
               attribution='&copy; <a href="https://osm.org/copyright">OpenStreetMap</a>'
               eventHandlers={{ click: (e) => L.DomEvent.stopPropagation(e.originalEvent) }}
             />
