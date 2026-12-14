@@ -1,103 +1,244 @@
-import React from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Wrench, Zap, Search, CalendarCheck, ShieldCheck } from 'lucide-react'
+import {
+  ArrowRight,
+  Search,
+  ShieldCheck,
+  MapPin,
+  X,
+  CalendarCheck,
+  ChevronRight,
+  BriefcaseBusiness,
+} from 'lucide-react'
+import catalogue, { searchCatalogue } from '../utils/serviceCatalogue'
 import './LandingPage.css'
 
+const steps = [
+  [
+    Search,
+    'Choose a service',
+    'Search by task or describe a problem, like a leaking tap.',
+  ],
+  [
+    CalendarCheck,
+    'Plan your visit',
+    'Select your address, a time and an available professional.',
+  ],
+  [
+    MapPin,
+    'Track your booking',
+    'Follow your professional on the map and review the completed work.',
+  ],
+]
+
 export default function LandingPage() {
+  const dialog = useRef(null)
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState(null)
+  const [choice, setChoice] = useState(null)
+  const results = category
+    ? category.services.map((name) => ({ name, category: category.category }))
+    : query.trim()
+      ? searchCatalogue(query)
+      : catalogue.map((item) => ({ name: item.category, group: item }))
+
+  function browse(group) {
+    setChoice(null)
+    setCategory(group)
+    dialog.current.showModal()
+  }
+
+  function remember() {
+    sessionStorage.setItem('fixmate-booking-category', choice.category)
+  }
+
   return (
-    <div className="landing-page">
-      {/* Navigation */}
-      <nav className="landing-nav">
-        <div className="landing-container nav-content">
-          <div className="logo-section">
-            <div className="logo-icon-wrap">
-              <Wrench className="logo-icon" size={24} />
+    <main className="market">
+      <nav className="frame">
+        <a className="wordmark" href="/">
+          <img src="/favicon.svg" alt="" />
+          Fix<span>Mate</span>
+        </a>
+        <a href="#services">Services</a>
+        <a href="#how">How it works</a>
+        <Link className="partner" to="/register?partner=1">
+          <BriefcaseBusiness size={17} /> Become a partner
+        </Link>
+        <Link to="/login">Log in</Link>
+        <Link className="action" to="/register">
+          Sign up
+        </Link>
+      </nav>
+      <div className="intro">
+        <div className="frame split">
+          <div>
+            <div className="assurance">
+              <ShieldCheck size={18} /> Verified service professionals
             </div>
-            <span className="logo-text">FixMate</span>
+            <h1>
+              Home services,
+              <br />
+              <span>made simple.</span>
+            </h1>
+            <p>
+              Find and book trusted professionals for repairs, cleaning and
+              more, right at your doorstep.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                browse(null)
+              }}
+            >
+              <Search color="#64748b" />
+              <input
+                aria-label="Search services"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="What do you need help with?"
+              />
+              <button className="action">Search</button>
+            </form>
+            <div className="quick">
+              Popular
+              {['AC repair', 'Plumbing', 'Cleaning'].map((term) => (
+                <button
+                  key={term}
+                  onClick={() => {
+                    setQuery(term)
+                    browse(null)
+                  }}
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="nav-actions">
-            <Link to="/login" className="btn btn-outline">Log in</Link>
-            <Link to="/register" className="btn btn-primary shadow-hover">Sign Up</Link>
+          <div className="portrait">
+            <img
+              src="/pro.png"
+              alt="Home service professional in a blue uniform"
+            />
+            <div className="tracking">
+              <MapPin size={42} />
+              <div>
+                Live tracking<small>Follow your pro in real time</small>
+              </div>
+            </div>
           </div>
         </div>
-      </nav>
-
-      {/* Hero Section */}
-      <div className="hero-wrapper">
-        <section className="hero-section">
-          <div className="landing-container hero-content">
-            <div className="hero-badge">
-              <Zap size={14} className="badge-icon" />
-              <span>Fast, Reliable Home Services</span>
-            </div>
-            <h1 className="hero-title">
-              Your Home Needs, <br/>
-              <span className="gradient-text">Expertly Fixed.</span>
-            </h1>
-            <p className="hero-subtitle">
-              Connect with top-rated professionals for plumbing, electrical, cleaning, and more. 
-              Book instantly and track your service partner in real-time.
-            </p>
-            <div className="hero-cta-group">
-              <Link to="/register" className="btn btn-primary btn-lg shadow-hover">Get Started Now</Link>
-              <Link to="/login" className="btn btn-secondary btn-lg">Partner With Us</Link>
-            </div>
-          </div>
-          
-          {/* Abstract Background Elements */}
-          <div className="blob blob-1"></div>
-          <div className="blob blob-2"></div>
-        </section>
       </div>
-
-      {/* How it Works Section */}
-      <section className="features-section">
-        <div className="landing-container">
-          <div className="section-header">
-            <h2>How FixMate Works</h2>
-            <p>Get your problems solved in three simple steps</p>
-          </div>
-          <div className="features-grid">
-            <div className="feature-card">
-              <div className="feature-icon-box bg-blue">
-                <Search size={28} />
-              </div>
-              <h3>1. Find a Service</h3>
-              <p>Browse our categories and pick the service you need, from quick repairs to deep cleaning.</p>
-            </div>
-            <div className="feature-card">
-              <div className="feature-icon-box bg-purple">
-                <CalendarCheck size={28} />
-              </div>
-              <h3>2. Book & Track</h3>
-              <p>Schedule a time that works for you. Track your partner's location live on the map as they arrive.</p>
-            </div>
-            <div className="feature-card">
-              <div className="feature-icon-box bg-green">
-                <ShieldCheck size={28} />
-              </div>
-              <h3>3. Get it Fixed</h3>
-              <p>Sit back while our verified professionals complete the job. Secure payments and guaranteed quality.</p>
-            </div>
-          </div>
+      <section className="frame" id="services">
+        <header>
+          <h2>Explore services</h2>
+          <button
+            onClick={() => {
+              setQuery('')
+              browse(null)
+            }}
+          >
+            View all services <ArrowRight size={18} />
+          </button>
+        </header>
+        <div className="tiles">
+          {catalogue.map((item, i) => (
+            <button key={item.category} onClick={() => browse(item)}>
+              <i
+                style={{
+                  backgroundPosition:
+                    (i % 3) * 50 + '% ' + Math.floor(i / 3) * 100 + '%',
+                }}
+              />
+              {item.category}
+            </button>
+          ))}
         </div>
       </section>
-
-      {/* Footer */}
-      <footer className="landing-footer">
-        <div className="landing-container footer-content">
-          <div className="footer-brand">
-            <div className="logo-icon-wrap mb-3">
-              <Wrench className="logo-icon" size={24} />
-            </div>
-            <h4 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--neutral-900)' }}>FixMate</h4>
-            <p style={{ marginTop: '0.5rem' }}>Premium home services at your fingertips.</p>
-          </div>
-          <div className="footer-links">
-            <p>&copy; {new Date().getFullYear()} FixMate. All rights reserved.</p>
-          </div>
+      <section className="frame" id="how">
+        <h2>How FixMate works</h2>
+        <div>
+          {steps.map(([Icon, title, body]) => (
+            <article key={title}>
+              <Icon color="#175bea" />
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </article>
+          ))}
         </div>
+      </section>
+      <footer className="frame">
+        © {new Date().getFullYear()} FixMate{' '}
+        <Link to="/register?partner=1">Become a partner</Link>
       </footer>
-    </div>
+      <dialog ref={dialog} aria-labelledby="picker">
+        <header>
+          <h2 id="picker">
+            {choice?.name || category?.category || 'Find a service'}
+          </h2>
+          <button aria-label="Close" onClick={() => dialog.current.close()}>
+            <X />
+          </button>
+        </header>
+        {choice ? (
+          <>
+            <p>
+              Continue with {choice.category} selected. You can review your
+              address and schedule before booking.
+            </p>
+            <Link className="action" to="/login" onClick={remember}>
+              Log in to book
+            </Link>
+            <Link className="create" to="/register" onClick={remember}>
+              Create an account
+            </Link>
+            <button onClick={() => setChoice(null)}>Back to results</button>
+          </>
+        ) : (
+          <>
+            {category ? (
+              <button
+                onClick={() => {
+                  setQuery('')
+                  setCategory(null)
+                }}
+              >
+                All categories
+              </button>
+            ) : (
+              <input
+                type="search"
+                aria-label="Filter services"
+                placeholder="Search services or problems"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            )}
+            <div className="matches">
+              {results.map((entry, i) => (
+                <button
+                  key={i}
+                  onClick={() =>
+                    entry.group ? browse(entry.group) : setChoice(entry)
+                  }
+                >
+                  {entry.name}
+                  <small>{entry.category}</small>
+                  <ChevronRight size={16} />
+                </button>
+              ))}
+              {!results.length && (
+                <p>
+                  No matches. Try “tap repair” or{' '}
+                  <button onClick={() => setQuery('')}>
+                    browse all categories
+                  </button>
+                  .
+                </p>
+              )}
+            </div>
+          </>
+        )}
+      </dialog>
+    </main>
   )
 }

@@ -212,6 +212,11 @@ export default function CustomerDashboard() {
       setHeroFilter('')
     }
     window.addEventListener('fixmate-search-select', handleSearchSelect)
+    const pending = sessionStorage.getItem('fixmate-booking-category')
+    if (pending && categories.length) {
+      sessionStorage.removeItem('fixmate-booking-category')
+      handleSearchSelect({ detail: { entry: { category: pending }, categoryName: pending } })
+    }
     return () => window.removeEventListener('fixmate-search-select', handleSearchSelect)
   }, [categories])
 

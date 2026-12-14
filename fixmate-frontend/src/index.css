@@ -6,15 +6,15 @@
 
 :root {
   /* ── Brand ── */
-  --primary: #6366f1;
-  --primary-hover: #4f46e5;
-  --primary-active: #4338ca;
-  --primary-light: #e0e7ff;
-  --primary-soft: #eef2ff;
-  --accent: #8b5cf6;
-  --accent-light: #ede9fe;
-  --brand-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
-  --brand-gradient-hover: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #8b5cf6 100%);
+  --primary: #175bea;
+  --primary-hover: #124bc8;
+  --primary-active: #103b96;
+  --primary-light: #dbeafe;
+  --primary-soft: #eef6ff;
+  --accent: #2476ed;
+  --accent-light: #e4f1ff;
+  --brand-gradient: linear-gradient(135deg, #175bea 0%, #2476ed 50%, #3693ff 100%);
+  --brand-gradient-hover: linear-gradient(135deg, #124bc8 0%, #1464dd 50%, #2476ed 100%);
 
   /* ── Neutral Scale (10 steps) ── */
   --neutral-0: #ffffff;
@@ -45,7 +45,7 @@
   --text-tertiary: #64748b;
   --text-muted: #94a3b8;
   --text-inverse: #ffffff;
-  --text-link: #6366f1;
+  --text-link: #175bea;
 
   /* ── Borders ── */
   --border: #e2e8f0;
@@ -146,14 +146,14 @@
 
 [data-theme="dark"] {
   --primary: #818cf8;
-  --primary-hover: #6366f1;
-  --primary-active: #4f46e5;
+  --primary-hover: #175bea;
+  --primary-active: #124bc8;
   --primary-light: rgba(99, 102, 241, 0.15);
   --primary-soft: rgba(99, 102, 241, 0.08);
-  --accent: #a78bfa;
+  --accent: #3693ff;
   --accent-light: rgba(139, 92, 246, 0.15);
-  --brand-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
-  --brand-gradient-hover: linear-gradient(135deg, #818cf8 0%, #a78bfa 50%, #c4b5fd 100%);
+  --brand-gradient: linear-gradient(135deg, #175bea 0%, #2476ed 50%, #3693ff 100%);
+  --brand-gradient-hover: linear-gradient(135deg, #818cf8 0%, #3693ff 50%, #c4b5fd 100%);
 
   --bg-primary: #e8edf4;
   --bg-secondary: #dde4ef;
@@ -168,7 +168,7 @@
   --text-tertiary: #5a7090;
   --text-muted: #8898aa;
   --text-inverse: #ffffff;
-  --text-link: #6366f1;
+  --text-link: #175bea;
 
   --border: #c8d4e2;
   --border-strong: #a8b8cc;
@@ -690,7 +690,7 @@ img { max-width: 100%; }
   border-color: var(--accent);
 }
 .btn-accent:hover:not(:disabled) {
-  background: #7c3aed;
+  background: #1464dd;
   box-shadow: var(--shadow-brand);
   transform: translateY(-1px);
 }
@@ -1152,7 +1152,7 @@ textarea.form-input { resize: vertical; min-height: 72px; }
   padding: 2.5rem 2rem;
   margin-bottom: 1.5rem;
   color: #fff;
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #a855f7 100%);
+  background: linear-gradient(135deg, #124bc8 0%, #1464dd 50%, #2387e7 100%);
   border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-xl);
 }

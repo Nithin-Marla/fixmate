@@ -1,306 +1,404 @@
-.landing-page {
-  font-family: 'Inter', sans-serif;
-  color: var(--neutral-800);
-  background-color: var(--neutral-50);
-  min-height: 100vh;
-  overflow-x: hidden;
-  position: relative;
-}
-
-.landing-container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 2rem;
-}
-
-/* ============================================================
-   Navigation
-   ============================================================ */
-.landing-nav {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--neutral-200);
-  padding: 1rem 0;
-}
-
-.nav-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.logo-section {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.logo-text {
-  font-size: 1.5rem;
-  font-weight: 800;
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  letter-spacing: -0.03em;
-}
-
-.nav-actions {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
-/* ============================================================
-   Hero Section
-   ============================================================ */
-.hero-wrapper {
-  padding: 1.5rem 1.5rem 0;
-  background-color: var(--neutral-0);
-}
-
-.hero-section {
-  position: relative;
-  padding: 8rem 0 6rem;
-  text-align: center;
-  overflow: hidden;
-  background-color: var(--primary-soft);
-  border-radius: 2rem;
-}
-
-.hero-content {
-  position: relative;
-  z-index: 10;
-  max-width: 800px;
-  margin: 0 auto;
-}
-
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: var(--primary-soft);
-  color: var(--primary);
-  padding: 0.5rem 1rem;
-  border-radius: 9999px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  margin-bottom: 1.5rem;
-  animation: slideDown 0.5s ease-out;
-}
-
-.hero-title {
-  font-size: 4rem;
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  margin-bottom: 1.5rem;
-  color: var(--neutral-900);
-  animation: slideUp 0.6s ease-out 0.1s both;
-}
-
-.gradient-text {
-  background: var(--brand-gradient);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.hero-subtitle {
-  font-size: 1.25rem;
-  color: var(--neutral-600);
-  margin-bottom: 2.5rem;
-  line-height: 1.6;
-  max-width: 600px;
-  margin-left: auto;
-  margin-right: auto;
-  animation: slideUp 0.6s ease-out 0.2s both;
-}
-
-.hero-cta-group {
-  display: flex;
-  gap: 1rem;
-  justify-content: center;
-  animation: slideUp 0.6s ease-out 0.3s both;
-}
-
-.btn-lg {
-  padding: 0.875rem 2rem;
-  font-size: 1.125rem;
-}
-
-.shadow-hover {
-  transition: all 0.3s ease;
-}
-
-.shadow-hover:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.4);
-}
-
-/* Background Blobs */
-.blob {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(80px);
-  z-index: 1;
-  opacity: 0.5;
-  animation: float 10s ease-in-out infinite;
-}
-
-.blob-1 {
-  width: 400px;
-  height: 400px;
-  background: rgba(99, 102, 241, 0.1);
-  top: -100px;
-  left: -100px;
-}
-
-.blob-2 {
-  width: 500px;
-  height: 500px;
-  background: rgba(139, 92, 246, 0.08);
-  bottom: -200px;
-  right: -100px;
-  animation-delay: -5s;
-}
-
-/* ============================================================
-   Features Section
-   ============================================================ */
-.features-section {
-  padding: 6rem 0;
+.market {
+  --blue: #175bea;
+  color: #0d203e;
   background: white;
-  position: relative;
-  z-index: 10;
+  font:
+    500 15px/1.5 Inter,
+    Arial,
+    sans-serif;
+  color-scheme: light;
 }
-
-.section-header {
-  text-align: center;
-  margin-bottom: 4rem;
+.market .frame {
+  width: min(88%, 1200px);
+  margin: auto;
 }
-
-.section-header h2 {
-  font-size: 2.5rem;
-  font-weight: 800;
-  color: var(--neutral-900);
-  margin-bottom: 1rem;
+.market button,
+.market a {
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
 }
-
-.section-header p {
-  font-size: 1.125rem;
-  color: var(--neutral-500);
+.market button:hover,
+.market a:hover,
+.market span {
+  color: var(--blue);
 }
-
-.features-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 2rem;
-}
-
-.feature-card {
-  background: var(--neutral-0);
-  border: 1px solid var(--neutral-200);
-  border-radius: 1.5rem;
-  padding: 2.5rem 2rem;
-  text-align: center;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-}
-
-.feature-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
-  border-color: var(--primary-light);
-}
-
-.feature-icon-box {
-  width: 64px;
-  height: 64px;
-  border-radius: 1rem;
+.market nav,
+.market header,
+.market footer,
+.market .wordmark,
+.market .partner,
+.market form,
+.market .quick,
+.market .tracking,
+.market header button,
+.market .assurance,
+.matches button {
   display: flex;
   align-items: center;
-  justify-content: center;
-  margin: 0 auto 1.5rem;
+  gap: 9px;
+}
+.market nav {
+  height: 80px;
+  gap: 32px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.market .wordmark {
+  gap: 0;
+  font-size: 27px;
+  letter-spacing: -1.4px;
+  font-weight: 800;
+  margin-right: 28px;
+}
+.wordmark img {
+  width: 39px;
+  margin-right: 8px;
+}
+.market .partner {
+  margin-left: auto;
+  border-right: 1px solid #dae1eb;
+  padding-right: 30px;
+}
+.market .action {
+  display: inline-block;
+  background: var(--blue);
   color: white;
+  padding: 12px 23px;
+  border-radius: 10px;
+  font-weight: 600;
 }
-
-.bg-blue { background: linear-gradient(135deg, #3b82f6, #2563eb); }
-.bg-purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
-.bg-green { background: linear-gradient(135deg, #10b981, #059669); }
-
-.feature-card h3 {
-  font-size: 1.25rem;
-  font-weight: 700;
-  margin-bottom: 1rem;
-  color: var(--neutral-900);
+.market .action:hover {
+  color: white;
+  background: #1048bf;
 }
-
-.feature-card p {
-  color: var(--neutral-600);
-  line-height: 1.6;
+.market .intro {
+  background: linear-gradient(108deg, #f1f7ff, #e7f2ff);
+  border-block: 1px solid #e2ecf9;
 }
-
-/* ============================================================
-   Footer
-   ============================================================ */
-.landing-footer {
-  background: var(--neutral-50);
-  padding: 4rem 0 2rem;
-  border-top: 1px solid var(--neutral-200);
-}
-
-.footer-content {
-  display: flex;
+.market .split {
+  display: grid;
+  grid-template-columns: 49% 45%;
   justify-content: space-between;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 2rem;
+  align-items: center;
+  padding: 46px 0;
 }
-
-.footer-brand p {
-  color: var(--neutral-500);
+.market .assurance {
+  font-size: 14px;
+  color: #124ecb;
+  font-weight: 600;
 }
-
-.footer-links p {
-  color: var(--neutral-400);
-  font-size: 0.875rem;
+.market h1,
+.market h2,
+.market h3,
+.market p {
+  color: inherit;
+  margin: 0;
 }
-
-/* ============================================================
-   Animations
-   ============================================================ */
-@keyframes slideDown {
-  from { opacity: 0; transform: translateY(-20px); }
-  to { opacity: 1; transform: translateY(0); }
+.market h1 {
+  font-size: clamp(44px, 5.1vw, 72px);
+  letter-spacing: -0.058em;
+  line-height: 1.06;
+  margin: 19px 0;
+  font-weight: 800;
 }
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(30px); }
-  to { opacity: 1; transform: translateY(0); }
+.market p {
+  font-size: 18px;
+  line-height: 1.6;
+  color: #50607a;
+  max-width: 490px;
 }
-
-@keyframes float {
-  0% { transform: translate(0px, 0px) scale(1); }
-  33% { transform: translate(30px, -50px) scale(1.1); }
-  66% { transform: translate(-20px, 20px) scale(0.9); }
-  100% { transform: translate(0px, 0px) scale(1); }
+.market form {
+  border: 1px solid #dae4f2;
+  box-shadow: 0 7px 22px #1e467613;
+  background: white;
+  padding: 7px 7px 7px 19px;
+  border-radius: 15px;
+  margin: 29px 0 17px;
+  gap: 13px;
 }
-
-/* Responsive */
-@media (max-width: 768px) {
-  .hero-title {
-    font-size: 3rem;
+.market input {
+  color: #142849;
+  background: white;
+  font: inherit;
+  min-width: 0;
+  flex: 1;
+  border: none;
+  padding: 10px 0;
+}
+.market form .action {
+  padding: 14px 27px;
+}
+.market .quick {
+  font-size: 13px;
+  color: #53637b;
+  gap: 10px;
+  font-weight: 600;
+}
+.quick button {
+  border: 1px solid #cddced;
+  background: #ffffff80;
+  padding: 5px 12px;
+  border-radius: 24px;
+  font-weight: 500;
+}
+.portrait {
+  position: relative;
+  height: clamp(420px, 34vw, 470px);
+}
+.portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 26px;
+}
+.market .tracking {
+  position: absolute;
+  bottom: 30px;
+  left: -32px;
+  padding: 15px 19px;
+  background: white;
+  border-radius: 15px;
+  box-shadow: 0 10px 32px #0a2b5526;
+  font-weight: 700;
+  gap: 13px;
+}
+.tracking svg {
+  background: #dcf9ee;
+  color: #008863;
+  padding: 9px;
+  border-radius: 50%;
+}
+.market small {
+  font-size: 12px;
+  color: #53637b;
+  font-weight: 500;
+  display: block;
+}
+.market header,
+.market footer {
+  justify-content: space-between;
+}
+.market header button,
+.market dialog button,
+.market footer a {
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 14px;
+}
+.market section.frame {
+  padding: 45px 0;
+}
+.market h2 {
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -1.15px;
+  line-height: 1.2;
+}
+.tiles,
+#how > div {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 17px;
+  margin-top: 24px;
+}
+.market .tiles button,
+#how article {
+  border: 1px solid #dfe6ef;
+  border-radius: 17px;
+  padding: 15px 4px 21px;
+  box-shadow: 0 3px 10px #183e6807;
+  font-weight: 600;
+  transition: 0.2s;
+}
+.tiles i {
+  display: block;
+  background: url(/services.png) no-repeat;
+  background-size: 300% 200%;
+  width: 102px;
+  height: 102px;
+  margin: 0 auto 9px;
+}
+.market .tiles button:hover {
+  border-color: #699afc;
+  box-shadow: 0 8px 18px #245bba19;
+  transform: translateY(-3px);
+}
+#how > div {
+  grid-template-columns: repeat(3, 1fr);
+}
+#how article {
+  background: #f6f9fe;
+  padding: 26px;
+}
+#how h3 {
+  margin: 14px 0 7px;
+  font-size: 19px;
+}
+#how p,
+.market dialog p {
+  font-size: 15px;
+  font-weight: 400;
+}
+.market footer {
+  border-top: 1px solid #dae1eb;
+  padding: 30px 0;
+}
+.market dialog {
+  margin: auto;
+  width: min(92%, 480px);
+  background: white;
+  color: inherit;
+  border: 0;
+  border-radius: 20px;
+  padding: 26px;
+}
+.market dialog::backdrop {
+  background: #0b214a77;
+}
+.market dialog header,
+.market dialog p {
+  margin-bottom: 20px;
+}
+.market dialog h2 {
+  font-size: 24px;
+}
+.market dialog input {
+  width: 100%;
+  border: 1px solid #cedaeb;
+  border-radius: 9px;
+  padding: 12px;
+}
+.matches {
+  max-height: 50vh;
+  overflow: auto;
+  margin-top: 14px;
+}
+.market .matches > button {
+  width: 100%;
+  border-top: 1px solid #e4eaf4;
+  color: inherit;
+  padding: 14px 2px;
+  text-align: left;
+}
+.matches small {
+  margin-left: auto;
+}
+.market .matches > button:hover {
+  background: #eff6ff;
+}
+.market .create {
+  display: block;
+  margin: 18px 0;
+}
+@media (max-width: 1000px) {
+  .market nav {
+    gap: 18px;
   }
-  .hero-cta-group {
-    flex-direction: column;
+  .market nav > a[href^='#'] {
+    display: none;
   }
-  .hero-cta-group .btn {
-    width: 100%;
+  .market .split {
+    grid-template-columns: 52% 43%;
   }
-  .footer-content {
-    flex-direction: column;
-    align-items: flex-start;
+  .portrait img {
+    object-position: 68% top;
+  }
+  .tiles {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .market .quick {
+    gap: 5px;
+  }
+  .quick button {
+    padding: 5px 8px;
+  }
+}
+@media (max-width: 760px) {
+  .market .frame {
+    width: 90%;
+  }
+  .market nav {
+    height: 66px;
+    gap: 14px;
+  }
+  .market .partner {
+    display: none;
+  }
+  .market .wordmark {
+    font-size: 22px;
+    margin-right: auto;
+  }
+  .wordmark img {
+    width: 31px;
+    margin-right: 5px;
+  }
+  .market .action,
+  .market form .action {
+    padding: 10px 14px;
+  }
+  .market .split,
+  #how > div {
+    grid-template-columns: 1fr;
+    gap: 25px;
+    padding: 30px 0;
+  }
+  .market h1 {
+    font-size: clamp(39px, 11vw, 60px);
+    margin: 14px 0;
+  }
+  .market p {
+    font-size: 16px;
+  }
+  .market form {
+    padding: 6px 6px 6px 12px;
+    font-size: 13px;
+    gap: 6px;
+    margin: 20px 0 12px;
+  }
+  .market .quick {
+    font-size: 12px;
+    flex-wrap: wrap;
+  }
+  .portrait {
+    height: clamp(240px, 67vw, 380px);
+  }
+  .market .tracking {
+    left: 12px;
+    bottom: 12px;
+    padding: 9px;
+    font-size: 13px;
+    gap: 7px;
+  }
+  .market h2 {
+    font-size: 22px;
+  }
+  .market header button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .market section.frame {
+    padding: 28px 0 12px;
+  }
+  .tiles {
+    gap: 9px;
+    margin-top: 17px;
+  }
+  .market .tiles button {
+    font-size: 12px;
+    padding: 9px 1px 14px;
+  }
+  .tiles i {
+    width: 72px;
+    height: 72px;
+  }
+  #how > div {
+    padding: 0;
+    gap: 10px;
+    margin-bottom: 22px;
   }
 }

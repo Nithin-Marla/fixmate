@@ -308,7 +308,7 @@ export function searchCatalogue(query, limit = 12) {
     else if (entry.keywords && entry.keywords.some((kw) => q.startsWith(kw) || kw.startsWith(q))) score = 25;
 
     // Boost services slightly over problems for generic searches
-    if (entry.type === 'service') score += 2;
+    if (score > 0 && entry.type === 'service') score += 2;
 
     return { ...entry, score };
   });

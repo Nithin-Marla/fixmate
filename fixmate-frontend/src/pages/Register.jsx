@@ -67,7 +67,7 @@ export default function Register() {
     firstName: '',
     lastName: '',
     phone: '',
-    role: 'ROLE_CUSTOMER',
+    role: new URLSearchParams(window.location.search).get('partner') === '1' ? 'ROLE_SERVICE_PARTNER' : 'ROLE_CUSTOMER',
   })
   const [countryCode, setCountryCode] = useState('IN')
   const [errors, setErrors] = useState({})
