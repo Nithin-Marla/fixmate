@@ -1,0 +1,165 @@
+/* ============================================================
+   Saved address cards (booking step 2 — Location)
+   ============================================================ */
+
+.address-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.address-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: var(--radius-lg, 12px);
+  background: var(--surface, #fff);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  text-align: left;
+}
+
+.address-card:hover {
+  border-color: var(--primary);
+  box-shadow: 0 2px 10px rgba(99, 102, 241, 0.1);
+}
+
+.address-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.address-card-selected {
+  border-color: var(--primary);
+  background: var(--primary-soft, rgba(99, 102, 241, 0.06));
+  box-shadow: 0 0 0 1px var(--primary) inset;
+}
+
+.address-radio {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.15rem;
+  border: 2px solid var(--border, #d1d5db);
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+}
+
+.address-radio-on {
+  border-color: var(--primary);
+}
+
+.address-radio-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.address-card-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.address-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.address-card-title svg {
+  color: var(--primary);
+  flex-shrink: 0;
+}
+
+.address-default-tag {
+  margin-left: 0.25rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--primary);
+  background: var(--primary-soft, rgba(99, 102, 241, 0.12));
+}
+
+.address-card-text {
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary, #6b7280);
+  overflow-wrap: anywhere;
+}
+
+.address-card-ok,
+.address-card-warning {
+  margin-top: 0.35rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.address-card-ok {
+  color: var(--success, #15803d);
+}
+
+.address-card-warning {
+  color: var(--warning, #b45309);
+}
+
+.address-fix-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.25rem;
+  padding: 0.15rem 0.45rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.address-fix-btn:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.address-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.address-coords-status {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary, #6b7280);
+}
+
+@media (max-width: 480px) {
+  .address-actions {
+    flex-direction: column;
+  }
+  .address-actions .btn {
+    width: 100%;
+  }
+}

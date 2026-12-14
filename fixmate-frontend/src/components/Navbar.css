@@ -202,6 +202,19 @@
   .nav-location-btn { padding: 0.35rem; max-width: unset; }
 }
 
+/* Phones: keep the top bar within the viewport width. */
+@media (max-width: 480px) {
+  .nav-greeting { display: none; }
+  .navbar-nav { gap: 0.4rem; min-width: 0; }
+}
+
+@media (max-width: 360px) {
+  .navbar-container { gap: 0.5rem; padding-left: 0.75rem; padding-right: 0.75rem; }
+  .brand-text { display: none; }
+  .nav-location-chevron { display: none; }
+  .navbar-nav { gap: 0.3rem; }
+}
+
 /* ============================================================
    Profile icon button
    ============================================================ */

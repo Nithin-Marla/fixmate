@@ -1209,6 +1209,21 @@ textarea.form-input { resize: vertical; min-height: 72px; }
 .hero-search-container .smart-search-wrapper .smart-search-dropdown { max-width: 680px; }
 .hero-search-btn { flex-shrink: 0; height: 48px; margin-top: 0; }
 
+/* Small screens: stack the search box and its button so nothing overflows. */
+@media (max-width: 720px) {
+  .hero-search-container {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .hero-search-container > * {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .hero-search-btn {
+    width: 100%;
+  }
+}
+
 .hero-search {
   display: flex;
   gap: 0.75rem;
