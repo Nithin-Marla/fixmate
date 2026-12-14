@@ -244,7 +244,7 @@ export default function Navbar() {
       <header className="navbar-glass">
         <div className="container navbar-container">
           <Link to={token ? '/' : '/login'} className="navbar-brand">
-            <img src="/favicon.svg" width="35" alt=""/><span>Fix<b style={{color:'var(--primary)'}}>Mate</b></span>
+            <img src="/favicon.svg?v=home-tool" width="35" alt=""/><span>Fix<b style={{color:'var(--primary)'}}>Mate</b></span>
           </Link>
 
           <nav className="navbar-nav" aria-label="Main navigation">

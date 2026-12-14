@@ -71,7 +71,7 @@ export default function Sidebar({ role, activeSection, onSectionChange, unreadCo
       {/* Logo */}
       <div className="sidebar-header">
         <Link to={role === 'ROLE_SERVICE_PARTNER' ? '/partner/dashboard' : '/admin/dashboard'} className="sidebar-logo">
-          <img src="/favicon.svg" width="32" alt="" />
+          <img src="/favicon.svg?v=home-tool" width="32" alt="" />
           <span>FixMate</span>
         </Link>
       </div>

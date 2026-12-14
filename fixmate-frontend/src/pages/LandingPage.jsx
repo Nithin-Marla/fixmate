@@ -57,7 +57,7 @@ export default function LandingPage() {
     <main className="market">
       <nav className="frame">
         <a className="wordmark" href="/">
-          <img src="/favicon.svg" alt="" />
+          <img src="/favicon.svg?v=home-tool" alt="" />
           Fix<span>Mate</span>
         </a>
         <a href="#services">Services</a>

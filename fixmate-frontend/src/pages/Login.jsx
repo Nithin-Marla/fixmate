@@ -94,7 +94,7 @@ export default function Login() {
         <div className="auth-brand-panel">
           <div className="auth-brand-content">
             <div className="auth-brand-logo">
-              <img src="/favicon.svg" width="44" alt="" />
+              <img src="/favicon.svg?v=home-tool" width="44" alt="" />
             </div>
             <h1>FixMate</h1>
             <p className="auth-brand-tagline">

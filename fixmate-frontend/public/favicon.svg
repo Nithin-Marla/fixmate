@@ -1,6 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
- <defs><linearGradient id="blue" x2=".85" y2="1"><stop stop-color="#418aff"/><stop offset="1" stop-color="#1039df"/></linearGradient></defs>
- <rect x="1" y="1" width="62" height="62" rx="18" fill="url(#blue)"/>
- <path fill="white" d="M12 49l6-30q1-6 8-6h24l-2 5q-2 5-8 5H28l-1.4 7h14l-2 5q-2 4-7 4h-7l-1 5q-1 7-8 7h-4z"/>
- <path fill="#60ffcf" d="M47 31q1 11 12 12-11 1-12 12-1-11-12-12 11-1 12-12"/>
+  <title>FixMate</title>
+  <defs>
+    <linearGradient id="roof" x1="0" y1="0" x2=".85" y2="1">
+      <stop stop-color="#119cff"/>
+      <stop offset=".65" stop-color="#165bfa"/>
+      <stop offset="1" stop-color="#2436cb"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#roof)" d="M3 29Q3 24 7 21L26 5Q32 0 38 5L57 21Q61 24 61 29V51Q61 61 51 61H13Q3 61 3 51Z"/>
+  <path fill="white" fill-rule="evenodd" d="M28 33A12 12 0 0 1 43 18L35 26L36 32L42 33L50 25A12 12 0 0 1 35 40L24 52A6.4 6.4 0 0 1 15 43ZM22 47A2.5 2.5 0 1 0 17 47A2.5 2.5 0 1 0 22 47"/>
 </svg>
