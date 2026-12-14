@@ -1,6 +1,7 @@
-import {getStoredLocation} from '../utils/locationStorage'
+import { getBrowserPosition } from '../utils/location'
+import { getStoredLocation } from '../utils/locationStorage'
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, Circle, Marker, useMap, useMapEvents } from 'react-leaflet'
 import L from 'leaflet'
 import { ArrowLeft, MapPin, Loader2, AlertTriangle, Crosshair, X } from 'lucide-react'
 import { reverseGeocode, forwardGeocode } from '../utils/reverseGeocode'
@@ -21,22 +22,32 @@ const DEFAULT_ZOOM = 13
 // Custom marker icon
 const pinIcon = new L.DivIcon({
   className: 'fixmate-pin',
-  html: `<div class="fixmate-pin-inner"><svg width="24" height="36" viewBox="0 0 24 36" fill="none"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 24 12 24s12-15 12-24C24 5.4 18.6 0 12 0z" fill="#6366f1"/><circle cx="12" cy="12" r="5" fill="white"/></svg></div>`,
+  html: `<div class="fixmate-pin-inner"><svg width="24" height="36" viewBox="0 0 24 36" fill="none"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 24 12 24s12-15 12-24C24 5.4 18.6 0 12 0z" fill="#175bea"/><circle cx="12" cy="12" r="5" fill="white"/></svg></div>`,
   iconSize: [24, 36],
   iconAnchor: [12, 36],
   popupAnchor: [0, -36],
 })
 
 /** Sub-component: handles map click/drag events and marker movement. */
-function MapEventsHandler({ onPositionChange, markerPosition }) {
+function MapEventsHandler({ onPositionChange, markerPosition, accuracy }) {
   const map = useMap()
 
-  // Fly to marker position when it changes (e.g., from search)
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize({ pan: true, animate: false }))
+    observer.observe(map.getContainer())
+    return () => observer.disconnect()
+  }, [map])
+
   useEffect(() => {
     if (markerPosition) {
-      map.flyTo(markerPosition, Math.max(map.getZoom(), 14), { duration: 0.8 })
+      map.invalidateSize()
+      map.setView(
+        markerPosition,
+        accuracy != null ? (accuracy > 500 ? 14 : 17) : Math.max(map.getZoom(), 14),
+        { animate: false },
+      )
     }
-  }, [markerPosition, map])
+  }, [markerPosition, accuracy, map])
 
   useMapEvents({
     click(e) {
@@ -52,33 +63,11 @@ function MapEventsHandler({ onPositionChange, markerPosition }) {
   return null
 }
 
-/** Sub-component: recenters map to user's GPS location. */
-function LocateButton({ onFound }) {
-  const map = useMap()
-  const handleLocate = useCallback(() => {
-    if (!navigator.geolocation) return
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        map.flyTo([pos.coords.latitude, pos.coords.longitude], 15, { duration: 0.8 })
-        onFound(pos.coords.latitude, pos.coords.longitude)
-      },
-      () => {},
-      { enableHighAccuracy: true, timeout: 10000 }
-    )
-  }, [map, onFound])
-
-  return (
-    <button className="map-locate-btn" onClick={handleLocate} title="Center on my location" type="button">
-      <Crosshair size={18} />
-    </button>
-  )
-}
-
 /**
  * MapSelector — full-screen map picker for selecting a location.
  * Props: open, onClose, onSelect({latitude, longitude, name, formattedAddress, ...addressParts})
  */
-export default function MapSelector({ open, onClose, onSelect }) {
+export default function MapSelector({ open, onClose, onSelect, manual = false }) {
   const [markerPos, setMarkerPos] = useState(null)
   const [address, setAddress] = useState(null)
   const [geocoding, setGeocoding] = useState(false)
@@ -89,41 +78,86 @@ export default function MapSelector({ open, onClose, onSelect }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const geocodeTimeoutRef = useRef(null)
 
-  // Start centered on user's stored/current location if available
+  const [locating, setLocating] = useState(false)
+  const [accuracy, setAccuracy] = useState(null)
+  const request = useRef(0)
   const loc = getStoredLocation()
-  const initialCenter = loc ? [loc.latitude,loc.longitude] : DEFAULT_CENTER
-  useEffect(() => {
-    if (!open) return
-    setMarkerPos(null)
-    setAddress(null)
-    setGeoError('')
-    setSearchQuery('')
-    setSearchResults([])
-    setSearchOpen(false)
-  }, [open])
+  const initialCenter = loc ? [loc.latitude, loc.longitude] : DEFAULT_CENTER
 
-  // Reverse geocode when marker moves (debounced)
-  const handlePositionChange = useCallback((lat, lng) => {
-    setMarkerPos([lat, lng])
+  // Only the latest action may move the pin or supply its address.
+  const selectPoint = useCallback((lat, lng, precision = null, known = null) => {
+    const id = ++request.current
+    clearTimeout(geocodeTimeoutRef.current)
+    setLocating(false)
     setGeoError('')
-    if (geocodeTimeoutRef.current) clearTimeout(geocodeTimeoutRef.current)
+    setMarkerPos([lat, lng])
+    setAccuracy(precision)
+    setAddress(known)
+    setGeocoding(!known)
+    setSearchOpen(false)
+    if (known) return
     geocodeTimeoutRef.current = setTimeout(async () => {
-      setGeocoding(true)
-      try {
-        const result = await reverseGeocode(lat, lng)
-        setAddress(result)
-      } catch {
-        setGeoError('We couldn\'t identify the exact address. You can move the pin or search for the location manually.')
-        setAddress(null)
-      } finally {
-        setGeocoding(false)
-      }
+      const result = await reverseGeocode(lat, lng)
+      if (id !== request.current) return
+      setAddress(result)
+      setGeocoding(false)
     }, 300)
   }, [])
 
+  const locate = useCallback(async () => {
+    const id = ++request.current
+    clearTimeout(geocodeTimeoutRef.current)
+    setLocating(true)
+    setGeocoding(false)
+    setGeoError('')
+    setSearchQuery('')
+    setSearchOpen(false)
+    setAccuracy(null)
+    setMarkerPos(null)
+    setAddress(null)
+    const result = await getBrowserPosition()
+    if (id !== request.current) return
+    if (result.success) {
+      selectPoint(result.coords.latitude, result.coords.longitude, result.accuracy ?? 0)
+    } else {
+      setLocating(false)
+      setGeoError(result.error)
+    }
+  }, [selectPoint])
+
+  const cancelPending = useCallback(() => {
+    request.current++
+    clearTimeout(geocodeTimeoutRef.current)
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    setSearchQuery('')
+    setSearchResults([])
+    setSearchOpen(false)
+    setGeoError('')
+    setLocating(false)
+    setGeocoding(false)
+    setAccuracy(null)
+    setMarkerPos(null)
+    setAddress(null)
+    // Manual selection keeps an existing service address in view.
+    const timer = window.setTimeout(() => {
+      if (!manual || !getStoredLocation()) locate()
+    }, 0)
+    return () => {
+      cancelPending()
+      clearTimeout(timer)
+    }
+  }, [open, manual, locate, cancelPending])
+
   // Debounced search
   useEffect(() => {
-    if (!searchQuery.trim()) { setSearching(false); setSearchResults([]); return }
+    if (!searchQuery.trim()) {
+      setSearching(false)
+      setSearchResults([])
+      return
+    }
     let current = true
     const timeout = setTimeout(async () => {
       setSearching(true)
@@ -137,16 +171,21 @@ export default function MapSelector({ open, onClose, onSelect }) {
         if (current) setSearching(false)
       }
     }, 400)
-    return () => { current = false; clearTimeout(timeout) }
+    return () => {
+      current = false
+      clearTimeout(timeout)
+    }
   }, [searchQuery, markerPos])
 
-  const handleSelectSearchResult = useCallback((result) => {
-    setMarkerPos([result.latitude, result.longitude])
-    setAddress(result)
-    setSearchQuery('')
-    setSearchResults([])
-    setSearchOpen(false)
-  }, [])
+  const handleSelectSearchResult = useCallback(
+    (result) => {
+      selectPoint(result.latitude, result.longitude, null, result)
+      setSearchQuery('')
+      setSearchResults([])
+      setSearchOpen(false)
+    },
+    [selectPoint],
+  )
 
   const handleConfirm = useCallback(() => {
     if (!markerPos || !address) return
@@ -189,12 +228,22 @@ export default function MapSelector({ open, onClose, onSelect }) {
               className="map-search-input"
               placeholder="Search for an area, street, or landmark"
               value={searchQuery}
-              onChange={(e) => { setSearchQuery(e.target.value); setSearchOpen(true) }}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setSearchOpen(true)
+              }}
               onFocus={() => setSearchOpen(true)}
               onClick={(e) => e.stopPropagation()}
             />
             {searchQuery && (
-              <button className="map-search-clear" onClick={() => { setSearchQuery(''); setSearchResults([]) }} type="button">
+              <button
+                className="map-search-clear"
+                onClick={() => {
+                  setSearchQuery('')
+                  setSearchResults([])
+                }}
+                type="button"
+              >
                 <X size={14} />
               </button>
             )}
@@ -202,11 +251,18 @@ export default function MapSelector({ open, onClose, onSelect }) {
           {searchOpen && searchResults.length > 0 && (
             <div className="map-search-results">
               {searchResults.map((r, i) => (
-                <button key={i} className="map-search-result-item" onClick={() => handleSelectSearchResult(r)} type="button">
+                <button
+                  key={i}
+                  className="map-search-result-item"
+                  onClick={() => handleSelectSearchResult(r)}
+                  type="button"
+                >
                   <MapPin size={14} />
                   <div>
                     <div className="map-search-result-name">{r.name}</div>
-                    {r.formattedAddress && <div className="map-search-result-addr">{r.formattedAddress}</div>}
+                    {r.formattedAddress && (
+                      <div className="map-search-result-addr">{r.formattedAddress}</div>
+                    )}
                   </div>
                 </button>
               ))}
@@ -231,41 +287,56 @@ export default function MapSelector({ open, onClose, onSelect }) {
             <TileLayer
               url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
               attribution='&copy; <a href="https://osm.org/copyright">OpenStreetMap</a>'
-              eventHandlers={{ click: (e) => L.DomEvent.stopPropagation(e.originalEvent) }}
             />
-            <MapEventsHandler onPositionChange={handlePositionChange} markerPosition={markerPos} />
-            <LocateButton onFound={(lat, lng) => handlePositionChange(lat, lng)} />
-            {markerPos && <Marker position={markerPos} icon={pinIcon} draggable={true} eventHandlers={{
-              dragend: (e) => {
-                const pos = e.target.getLatLng()
-                handlePositionChange(pos.lat, pos.lng)
-              }
-            }} />}
+            <MapEventsHandler
+              onPositionChange={selectPoint}
+              markerPosition={markerPos}
+              accuracy={accuracy}
+            />
+            {markerPos && accuracy > 0 && (
+              <Circle
+                center={markerPos}
+                radius={accuracy}
+                interactive={false}
+                pathOptions={{ color: '#175bea', weight: 1, fillOpacity: 0.1 }}
+              />
+            )}
+            {markerPos && (
+              <Marker
+                position={markerPos}
+                icon={pinIcon}
+                draggable={true}
+                eventHandlers={{
+                  dragend: (e) => {
+                    const pos = e.target.getLatLng()
+                    selectPoint(pos.lat, pos.lng)
+                  },
+                }}
+              />
+            )}
           </MapContainer>
 
-          {/* Center crosshair */}
-          {!markerPos && (
-            <div className="map-center-pin">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2">
-                <circle cx="12" cy="12" r="3" />
-                <line x1="12" y1="2" x2="12" y2="6" />
-                <line x1="12" y1="18" x2="12" y2="22" />
-                <line x1="2" y1="12" x2="6" y2="12" />
-                <line x1="18" y1="12" x2="22" y2="12" />
-              </svg>
-            </div>
-          )}
-
-          {/* Tap hint */}
-          {!markerPos && !address && (
-            <div className="map-tap-hint">
-              Tap anywhere on the map to place a pin
-            </div>
-          )}
+          <button type="button" className="map-locate-btn" onClick={locate} disabled={locating}>
+            {locating ? <Loader2 size={18} className="spin" /> : <Crosshair size={18} />}
+            {locating ? 'Locating…' : 'Use current location'}
+          </button>
         </div>
 
         {/* Bottom panel */}
-        <div className="map-bottom-panel">
+        <div className="map-bottom-panel" aria-live="polite">
+          {locating && (
+            <div className="map-address-loading">
+              Finding your location. Allow location access when prompted.
+            </div>
+          )}
+          {accuracy != null && (
+            <div className="map-precision">
+              Device location {accuracy > 0 && '· Accuracy ±' + Math.ceil(accuracy) + ' m'} ·{' '}
+              {accuracy > 100
+                ? 'Approximate only. Move the pin to your exact address.'
+                : 'Drag the pin to adjust.'}
+            </div>
+          )}
           {geocoding && (
             <div className="map-address-loading">
               <Loader2 size={14} className="spin" />
@@ -286,7 +357,9 @@ export default function MapSelector({ open, onClose, onSelect }) {
                 <MapPin size={18} />
               </div>
               <div className="map-address-details">
-                <div className="map-address-primary">{address.name || 'Selected location'}</div>
+                <div className="map-address-primary">
+                  {address.street || address.name || 'Selected location'}
+                </div>
                 {address.formattedAddress && (
                   <div className="map-address-secondary">{address.formattedAddress}</div>
                 )}
@@ -294,7 +367,7 @@ export default function MapSelector({ open, onClose, onSelect }) {
             </div>
           )}
 
-          {!markerPos && !geocoding && (
+          {!markerPos && !geocoding && !locating && !geoError && (
             <div className="map-address-hint">
               <MapPin size={14} />
               <span>Move the map or tap to choose a location</span>

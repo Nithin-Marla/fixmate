@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { MapPin, Search, Clock, X, Loader2, AlertTriangle, Locate, ChevronRight, Trash2, Map } from 'lucide-react'
-import { getBrowserPosition } from '../utils/location'
-import { reverseGeocode, forwardGeocode } from '../utils/reverseGeocode'
+import { forwardGeocode } from '../utils/reverseGeocode'
 import MapSelector from './MapSelector'
 import { fetchWithAuth } from '../api'
 import './LocationModal.css'
@@ -16,7 +15,6 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
   const [query, setQuery] = useState('')
   const [searchResults, setSearchResults] = useState([])
   const [searching, setSearching] = useState(false)
-  const [detecting, setDetecting] = useState(false)
   const [error, setError] = useState('')
   const [recentLocations, setRecentLocations] = useState([])
   const [internalAddresses, setInternalAddresses] = useState([])
@@ -49,18 +47,9 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
   // Debounced search — biased toward user's stored/current location
   const nearbyRef = useRef(null)
   useEffect(() => {
-    // Capture the user's location once when modal opens for nearby biasing
-    if (open) {
-      const stored = getStoredLocation()
-      if (stored?.latitude && stored?.longitude) {
-        nearbyRef.current = { lat: stored.latitude, lon: stored.longitude }
-      } else {
-        // Try to get browser location silently (non-blocking)
-        getBrowserPosition().then((res) => {
-          if (res.success) nearbyRef.current = { lat: res.coords.latitude, lon: res.coords.longitude }
-        })
-      }
-    }
+    const stored = getStoredLocation()
+    nearbyRef.current = stored ? {lat:stored.latitude, lon:stored.longitude} : null
+    if (!open) setMapOpen(false)
   }, [open])
 
   useEffect(() => {
@@ -88,20 +77,6 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
   const handleSelectRecent = useCallback((loc) => {
     onSelect(loc)
     onClose()
-  }, [onSelect, onClose])
-
-  const handleUseCurrentLocation = useCallback(async () => {
-    setDetecting(true)
-    setError('')
-    const res = await getBrowserPosition()
-    if (res.success) {
-      const geo = await reverseGeocode(res.coords.latitude, res.coords.longitude)
-      onSelect(geo)
-      onClose()
-    } else {
-      setError(res.error)
-    }
-    setDetecting(false)
   }, [onSelect, onClose])
 
   if (!open) return null
@@ -151,26 +126,25 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
 
           <button
             className="location-option location-option-primary"
-            onClick={handleUseCurrentLocation}
-            disabled={detecting}
+            onClick={() => setMapOpen(true)}
           >
             <div className="location-option-icon location-option-icon-gps">
-              {detecting ? <Loader2 size={18} className="spin" /> : <Locate size={18} />}
+              <Locate size={18} />
             </div>
             <div className="location-option-text">
               <div className="location-option-title">
-                {detecting ? 'Detecting location...' : 'Use current location'}
+                Use current location
               </div>
               <div className="location-option-subtitle">
-                {detecting ? 'Please wait while we access your GPS' : 'Detect my current location automatically'}
+                Check your device location on the map before confirming
               </div>
             </div>
-            {!detecting && <ChevronRight size={16} className="location-option-arrow" />}
+            <ChevronRight size={16} className="location-option-arrow" />
           </button>
 
           <button
             className="location-option location-option-map"
-            onClick={() => setMapOpen(true)}
+            onClick={() => setMapOpen("manual")}
           >
             <div className="location-option-icon location-option-icon-map">
               <Map size={18} />
@@ -310,7 +284,8 @@ export default function LocationModal({ open, onClose, onSelect, currentLocation
       </div>
 
       <MapSelector
-        open={mapOpen}
+        open={!!mapOpen}
+        manual={mapOpen==="manual"}
         onClose={() => setMapOpen(false)}
         onSelect={(loc) => { setMapOpen(false); onSelect(loc); onClose() }}
       />

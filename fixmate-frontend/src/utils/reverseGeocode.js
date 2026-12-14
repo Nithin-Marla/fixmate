@@ -75,7 +75,7 @@ export async function reverseGeocode(lat, lon) {
   try {
     const res = await fetch(
       `${NOMINATIM_BASE}/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=16&addressdetails=1`,
-      { headers: { 'Accept-Language': 'en' } }
+      { headers: { 'Accept-Language': 'en' }, signal: AbortSignal.timeout(6500) }
     )
     if (!res.ok) throw new Error('Geocoding request failed')
     const data = await res.json()
@@ -128,7 +128,7 @@ export async function forwardGeocode(query, limit = 6, nearby = null) {
     url += `&bounded=0` // 0 = prefer but don't restrict to viewbox
   }
 
-  const res = await fetch(url, { headers: { 'Accept-Language': 'en' } })
+  const res = await fetch(url, { headers: { 'Accept-Language': 'en' }, signal: AbortSignal.timeout(6500) })
   if (!res.ok) throw new Error('Search failed')
   const results = await res.json()
 

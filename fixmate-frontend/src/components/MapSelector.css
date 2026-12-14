@@ -186,44 +186,17 @@
   height: 100%;
 }
 
-/* Center crosshair when no marker */
-.map-center-pin {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -100%);
-  z-index: 800;
-  pointer-events: none;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
-}
-
-/* Tap hint */
-.map-tap-hint {
-  position: absolute;
-  bottom: 180px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 800;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  padding: 0.5rem 1rem;
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-  box-shadow: var(--shadow-md);
-  white-space: nowrap;
-  pointer-events: none;
-  animation: fadeInUp 0.3s ease;
-}
-
 /* Locate button (on map) */
 .map-locate-btn {
   position: absolute;
-  bottom: 16px;
+  bottom: 26px;
   right: 16px;
   z-index: 800;
-  width: 40px;
-  height: 40px;
+  gap: 8px;
+  padding: 0 16px;
+  color: var(--primary);
+  font-weight: 650;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -240,11 +213,16 @@
 }
 
 /* ── Bottom panel ── */
+.map-precision {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin-bottom: 10px;
+}
 .map-bottom-panel {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  position: relative;
+  flex: none;
+  max-height: 45dvh;
+  overflow: auto;
   z-index: 900;
   background: var(--surface);
   border-top: 1px solid var(--border);
@@ -262,7 +240,7 @@
   color: var(--text-tertiary);
 }
 .map-address-error {
-  color: var(--warning);
+  color: var(--text-primary);
 }
 
 .map-address-preview {
@@ -399,10 +377,7 @@
     padding: 0.875rem;
   }
 
-  .map-tap-hint {
-    bottom: 160px;
-    font-size: var(--text-xs);
-  }
+
 }
 
 @media (max-width: 480px) {
