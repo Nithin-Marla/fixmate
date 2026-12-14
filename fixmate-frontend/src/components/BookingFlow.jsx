@@ -192,7 +192,7 @@ export function VisitLocation({
         </div>
       ) : (
         <button className="bf-start" onClick={() => openMap('manual')}>
-          <img src="/house.webp" alt="" />
+          <img src="/photos/19.webp" alt="" />
           <span>
             Find your address<small>Search a street or place a pin on the map</small>
           </span>

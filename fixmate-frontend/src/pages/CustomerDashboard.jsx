@@ -326,14 +326,14 @@ export default function CustomerDashboard() {
     setBookingStep(0);
   };
 
-  async function openBookingModal(type = 'scheduled', categoryId = '') {
+  async function openBookingModal(type = 'scheduled', categoryId = '', issue = '') {
     setBookingType(type);
     setShowModal(true);
     resetBookingModal();
     const request=++opening.current
     setPreparing(true)
     const prefs=JSON.parse(localStorage.getItem('fixmate-pref-'+(user.id??user.email))||'{}')
-    if(type==='scheduled')setNotes(prefs.note||'')
+    if(type==='scheduled')setNotes([issue,prefs.note].filter(Boolean).join('\n'))
     if(categoryId){setSelectedCategory(String(categoryId));setBookingStep(1)}
     const loc=getStoredLocation()
     setConfirmedLocation(hasCoordinates(loc)?loc:null)

@@ -7,7 +7,7 @@ import {
   MapPin,
   Search,
   Siren,
-  Clock,
+  Sparkles,
   MapPinned,
   RefreshCw,
   X,
@@ -33,20 +33,83 @@ const filters = [
 export function Artwork({ name }) {
   const index = artIndex(name)
   if (index < 0) return <ServiceIcon categoryName={name} size={36} />
-  const extra = index >= 6,
-    i = extra ? index - 6 : index,
-    cols = extra ? 4 : 3
+  return <span aria-hidden className="fm-art" style={{ backgroundImage: `url(/photos/${index}.webp)` }} />
+}
+
+const problems = [
+  ['Leaking tap', 0],
+  ['Blocked drain', 0],
+  ['Broken socket', 1],
+  ['AC not cooling', 2],
+  ['Door won’t close', 3],
+  ['Wall needs repainting', 4],
+  ['Deep clean', 5],
+  ['Washer won’t spin', 6],
+  ['Roof leak', 7],
+  ['Pest infestation', 8],
+  ['Bike puncture', 11],
+  ['Car won’t start', 12],
+  ['Need a tow', 13],
+  ['Flat battery', 14],
+  ['Out of fuel', 15],
+  ['Flat car tyre', 16],
+  ['Locked out', 17],
+]
+
+function ServiceFinder({ categories, book }) {
+  const dialog = useRef(null)
+  const [issue, setIssue] = useState('')
+  const options = problems
+    .map(([label, index]) => ({
+      label,
+      service: categories.find((c) => artIndex(c.name) === index),
+    }))
+    .filter((option) => option.service)
+  const selected = options.find((option) => option.label === issue)
   return (
-    <span
-      aria-hidden
-      className="fm-art"
-      style={{
-        backgroundImage: extra ? 'url(/extra.webp)' : 'url(/services.webp)',
-        backgroundSize: cols * 100 + '% ' + (cols - 1) * 100 + '%',
-        backgroundPosition:
-          ((i % cols) * 100) / (cols - 1) + '% ' + (Math.floor(i / cols) * 100) / (cols - 2) + '%',
-      }}
-    />
+    <>
+      <button
+        disabled={!options.length}
+        onClick={() => {
+          setIssue('')
+          dialog.current.showModal()
+        }}
+      >
+        <Sparkles size={17} />
+        Help me choose
+      </button>
+      <dialog className="fm-finder" ref={dialog} aria-labelledby="finder-title">
+        <div className="fm-line">
+          <h2 id="finder-title">What’s happening?</h2>
+          <button aria-label="Close suggestions" onClick={() => dialog.current.close()}>
+            <X size={19} />
+          </button>
+        </div>
+        <p>Choose a problem to find the right service.</p>
+        <div className="fm-problems">
+          {options.map(({ label }) => (
+            <button key={label} aria-pressed={issue === label} onClick={() => setIssue(label)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div aria-live="polite">
+          {selected && (
+            <button
+              className="fm-suggestion"
+              onClick={() => {
+                dialog.current.close()
+                book('scheduled', selected.service.id, issue)
+              }}
+            >
+              <Artwork name={selected.service.name} />
+              Continue with {selected.service.name}
+              <ArrowRight size={18} />
+            </button>
+          )}
+        </div>
+      </dialog>
+    </>
   )
 }
 
@@ -243,10 +306,7 @@ export default function CustomerHome({
               <CalendarDays size={17} />
               Schedule a service
             </button>
-            <button onClick={goBookings}>
-              <Clock size={17} />
-              My bookings
-            </button>
+            <ServiceFinder categories={categories} book={book} />
           </div>
         </section>
         <section ref={services} className="fm-services">

@@ -125,10 +125,10 @@
 .fm-banner:before {
   content: '';
   position: absolute;
-  inset: 0 0 0 54%;
+  inset: 0 0 0 47%;
   border-radius: 0 22px 22px 0;
-  background: url(/house.webp) center right/contain no-repeat;
-  mask-image: linear-gradient(90deg, transparent, black 13%);
+  background: url(/photos/18.webp) center 56% / cover no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 40%);
   z-index: -1;
 }
 .fm-greet {
@@ -711,4 +711,121 @@
 }
 .fm-customer .modal-actions {
   flex-wrap: wrap;
+}
+.fm-art {
+  background-position: center;
+  background-size: cover;
+}
+.fm-grid .fm-pick {
+  padding: 0 0 13px;
+  gap: 10px;
+  overflow: hidden;
+  text-align: center;
+  text-wrap: balance;
+}
+.fm-grid .fm-art {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.45;
+  border-radius: 14px 14px 0 0;
+}
+.fm-grid .fm-heart {
+  top: 7px;
+  right: 7px;
+  background: white;
+  color: #34435c;
+  padding: 6px;
+  box-shadow: 0 2px 7px #14244c30;
+}
+.fm-grid .fm-heart:is(:hover, [aria-pressed='true']) {
+  color: #df2249;
+}
+.fm-finder {
+  margin: auto;
+  padding: 24px;
+  width: min(520px, 94vw);
+  max-height: 85dvh;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+}
+.fm-finder::backdrop {
+  background: #08193785;
+  backdrop-filter: blur(5px);
+}
+.fm-finder p {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 8px 0 18px;
+}
+.fm-problems {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.fm-fast .fm-finder button {
+  background: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  padding: 10px;
+  border-radius: 14px;
+}
+.fm-fast .fm-finder button:is(:hover, [aria-pressed='true']) {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.fm-fast .fm-finder button.fm-suggestion {
+  background: #155bea;
+  color: white;
+  margin-top: 18px;
+  width: 100%;
+  font-size: 15px;
+}
+.fm-suggestion .fm-art {
+  width: 38px;
+  border-radius: 9px;
+}
+@media (max-width: 760px) {
+  .fm-banner:before {
+    background-size: cover;
+    inset: 0 0 auto auto;
+    height: 105px;
+    border-radius: 0 18px 0 0;
+    mask-image:
+      linear-gradient(to right, transparent, black 45%), linear-gradient(black 70%, transparent);
+    mask-composite: intersect;
+  }
+  .fm-grid .fm-heart {
+    padding: 4px;
+    top: 4px;
+    right: 4px;
+  }
+  .fm-grid .fm-heart svg {
+    width: 15px;
+    height: 15px;
+  }
+  .fm-grid .fm-pick {
+    font-size: 12px;
+    gap: 7px;
+    padding-bottom: 9px;
+  }
+  .fm-finder {
+    padding: 16px;
+  }
+  .fm-finder > div:last-child {
+    position: sticky;
+    bottom: 0;
+  }
+}
+.fm-fast .fm-finder .fm-line button {
+  flex: none;
+  padding: 7px;
+  border-radius: 50%;
+}
+.fm-fast .fm-finder .fm-problems button[aria-pressed='true'] {
+  background: #155bea;
+  color: white;
 }

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Wrench, LayoutDashboard, Briefcase, IndianRupee, ShieldCheck, Settings, LogOut, Users, FileCheck2, Clock, ScrollText, Bell } from 'lucide-react'
+import { LayoutDashboard, Briefcase, IndianRupee, ShieldCheck, Settings, LogOut, Users, FileCheck2, Clock, ScrollText, Bell } from 'lucide-react'
 import ThemeToggle from './ui/ThemeToggle'
 
 const ROLE_CONFIG = {
@@ -71,7 +71,7 @@ export default function Sidebar({ role, activeSection, onSectionChange, unreadCo
       {/* Logo */}
       <div className="sidebar-header">
         <Link to={role === 'ROLE_SERVICE_PARTNER' ? '/partner/dashboard' : '/admin/dashboard'} className="sidebar-logo">
-          <span className="sidebar-logo-icon"><Wrench size={16} /></span>
+          <img src="/favicon.svg" width="32" alt="" />
           <span>FixMate</span>
         </Link>
       </div>

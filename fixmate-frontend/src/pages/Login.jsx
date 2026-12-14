@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Wrench, ShieldCheck, Zap, Star, MapPin, Mail, Phone, Eye, EyeOff } from 'lucide-react'
+import { ShieldCheck, Zap, Star, MapPin, Mail, Phone, Eye, EyeOff } from 'lucide-react'
 import { fetchWithAuth } from '../api'
 import Dropdown from '../components/Dropdown'
 import './Auth.css'
@@ -94,7 +94,7 @@ export default function Login() {
         <div className="auth-brand-panel">
           <div className="auth-brand-content">
             <div className="auth-brand-logo">
-              <Wrench size={26} />
+              <img src="/favicon.svg" width="44" alt="" />
             </div>
             <h1>FixMate</h1>
             <p className="auth-brand-tagline">
