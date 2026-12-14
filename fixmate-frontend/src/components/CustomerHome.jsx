@@ -33,7 +33,21 @@ const filters = [
 export function Artwork({ name }) {
   const index = artIndex(name)
   if (index < 0) return <ServiceIcon categoryName={name} size={36} />
-  return <span aria-hidden className="fm-art" style={{ backgroundImage: `url(/photos/${index}.webp)` }} />
+  const extra = index >= 6,
+    i = extra ? index - 6 : index,
+    cols = extra ? 4 : 3
+  return (
+    <span
+      aria-hidden
+      className="fm-art"
+      style={{
+        backgroundImage: extra ? 'url(/extra.webp)' : 'url(/services.webp)',
+        backgroundSize: cols * 100 + '% ' + (cols - 1) * 100 + '%',
+        backgroundPosition:
+          ((i % cols) * 100) / (cols - 1) + '% ' + (Math.floor(i / cols) * 100) / (cols - 2) + '%',
+      }}
+    />
+  )
 }
 
 const problems = [

@@ -117,8 +117,8 @@ export default function LandingPage() {
           </div>
           <div className="portrait">
             <img
-              src="/photos/19.webp"
-              alt="Home repair professional with tools"
+              src="/pro.png"
+              alt="Home service professional in a blue uniform"
             />
             <div className="tracking">
               <MapPin size={42} />
@@ -146,7 +146,8 @@ export default function LandingPage() {
             <button key={item.category} onClick={() => browse(item)}>
               <i
                 style={{
-                  backgroundImage: `url(/photos/${i}.webp)`,
+                  backgroundPosition:
+                    (i % 3) * 50 + '% ' + Math.floor(i / 3) * 100 + '%',
                 }}
               />
               {item.category}

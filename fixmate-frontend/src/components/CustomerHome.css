@@ -125,10 +125,10 @@
 .fm-banner:before {
   content: '';
   position: absolute;
-  inset: 0 0 0 47%;
+  inset: 0 0 0 54%;
   border-radius: 0 22px 22px 0;
-  background: url(/photos/18.webp) center 56% / cover no-repeat;
-  mask-image: linear-gradient(90deg, transparent, black 40%);
+  background: url(/house.webp) center right/contain no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black 13%);
   z-index: -1;
 }
 .fm-greet {
@@ -712,34 +712,6 @@
 .fm-customer .modal-actions {
   flex-wrap: wrap;
 }
-.fm-art {
-  background-position: center;
-  background-size: cover;
-}
-.fm-grid .fm-pick {
-  padding: 0 0 13px;
-  gap: 10px;
-  overflow: hidden;
-  text-align: center;
-  text-wrap: balance;
-}
-.fm-grid .fm-art {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1.45;
-  border-radius: 14px 14px 0 0;
-}
-.fm-grid .fm-heart {
-  top: 7px;
-  right: 7px;
-  background: white;
-  color: #34435c;
-  padding: 6px;
-  box-shadow: 0 2px 7px #14244c30;
-}
-.fm-grid .fm-heart:is(:hover, [aria-pressed='true']) {
-  color: #df2249;
-}
 .fm-finder {
   margin: auto;
   padding: 24px;
@@ -789,29 +761,6 @@
   border-radius: 9px;
 }
 @media (max-width: 760px) {
-  .fm-banner:before {
-    background-size: cover;
-    inset: 0 0 auto auto;
-    height: 105px;
-    border-radius: 0 18px 0 0;
-    mask-image:
-      linear-gradient(to right, transparent, black 45%), linear-gradient(black 70%, transparent);
-    mask-composite: intersect;
-  }
-  .fm-grid .fm-heart {
-    padding: 4px;
-    top: 4px;
-    right: 4px;
-  }
-  .fm-grid .fm-heart svg {
-    width: 15px;
-    height: 15px;
-  }
-  .fm-grid .fm-pick {
-    font-size: 12px;
-    gap: 7px;
-    padding-bottom: 9px;
-  }
   .fm-finder {
     padding: 16px;
   }
