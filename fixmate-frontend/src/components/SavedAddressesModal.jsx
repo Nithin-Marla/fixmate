@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MapPin, Trash2, Navigation } from 'lucide-react';
+import { MapPin, Trash2, Navigation, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { fetchWithAuth } from '../api';
 
 export default function SavedAddressesModal({ 
@@ -79,7 +79,7 @@ export default function SavedAddressesModal({
                     isSelected ? 'border-primary ring-1 ring-primary/20 shadow-sm' : 'border-base-200 hover:border-primary/40 shadow-sm'
                   }`}
                   onClick={() => {
-                    onSelect(String(addr.id));
+                    onSelect(addr);
                     onClose();
                   }}
                 >
@@ -97,9 +97,23 @@ export default function SavedAddressesModal({
                     )}
                   </div>
                   
-                  <p className="text-xs text-base-content/70 ml-8 mb-4 leading-relaxed">
-                    {addr.city}, {addr.state} - {addr.zipCode}
+                  {addr.street && (
+                    <p className="text-xs text-base-content/70 ml-8 mb-1 leading-relaxed">
+                      {[addr.buildingName, addr.street].filter(Boolean).join(', ')}
+                    </p>
+                  )}
+                  <p className="text-xs text-base-content/70 ml-8 mb-2 leading-relaxed">
+                    {[addr.city, [addr.state, addr.zipCode].filter(Boolean).join(' ')].filter(Boolean).join(', ')}
                   </p>
+                  {addr.latitude != null && addr.longitude != null ? (
+                    <p className="text-[11px] text-success ml-8 mb-4 flex items-center gap-1">
+                      <CheckCircle2 size={12} /> Location confirmed
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-warning ml-8 mb-4 flex items-center gap-1">
+                      <AlertTriangle size={12} /> No map location — you will be asked to set it
+                    </p>
+                  )}
                   
                   <div className="flex gap-2 ml-8">
                     {!addr.isDefault && (

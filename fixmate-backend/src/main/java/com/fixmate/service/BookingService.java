@@ -299,7 +299,8 @@ public class BookingService {
     private double resolveCustomerCoordinate(Double liveCoordinate, Double addressCoordinate, String axis) {
         if (liveCoordinate != null) return liveCoordinate;
         if (addressCoordinate != null) return addressCoordinate;
-        throw new BadRequestException("Customer location (" + axis + ") is required for booking.");
+        throw new BadRequestException(
+                "This address has no map location. Please select the address on the map, then try again.");
     }
 
     private ServicePartnerProfile verifyPartnerEligible(User partner, ServiceCategory category) {

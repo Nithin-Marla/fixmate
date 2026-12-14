@@ -237,3 +237,15 @@
   font-size: 0.8rem;
   color: var(--text-secondary);
 }
+
+/* ============================================================
+   Viewport width guard
+   The dashboard column is a flex child, so without this it grows to
+   the min-content width of its widest row and causes sideways scroll
+   on phones.
+   ============================================================ */
+
+.dashboard-container {
+  width: 100%;
+  min-width: 0;
+}
