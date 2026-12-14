@@ -43,6 +43,30 @@ const addressDetails = (addr) => {
   return [addr.city, statePin].filter(Boolean).join(', ')
 }
 
+/** True when a saved address and a picked location are the same point (~60 m). */
+const sameSpot = (addr, loc) => {
+  if (!hasCoordinates(addr) || loc == null) return false
+  const lat = Number(loc.latitude)
+  const lng = Number(loc.longitude)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false
+  return Math.abs(Number(addr.latitude) - lat) < 0.0006 && Math.abs(Number(addr.longitude) - lng) < 0.0006
+}
+
+/** Build address fields from a picked map location. */
+const addressFromLocation = (loc) => {
+  const formatted = String(loc.formattedAddress || '')
+  const parts = formatted.split(',').map((part) => part.trim()).filter(Boolean)
+  const pin = (formatted.match(/\b(\d{6})\b/) || [])[1] || loc.zipCode || ''
+  return {
+    buildingName: loc.buildingName || '',
+    street: loc.street || loc.name || parts[0] || 'Selected location',
+    city: loc.city || '',
+    state: loc.state || '',
+    zipCode: String(pin),
+    country: loc.country || 'India'
+  }
+}
+
 const BOOKING_STEPS = [
   { label: 'Service' }, { label: 'Location' }, { label: 'Schedule' },
   { label: 'Partners' }, { label: 'Confirm' }
@@ -296,6 +320,7 @@ export default function CustomerDashboard() {
       if (addrs.data.success) {
         const list = addrs.data.data || [];
         setAddresses(list);
+        if (list.length === 0) setSelectedAddress('');
         // Preselect the default address (or the first one with a map pin) so the
         // location step never shows an address without a confirmed location.
         const preferred = list.find((a) => a.isDefault && hasCoordinates(a))
@@ -316,7 +341,8 @@ export default function CustomerDashboard() {
         }
       }
     } catch (err) {
-      setBookingError(err.message);
+      setAddresses([]);
+      setBookingError(err.message || 'Could not load your saved addresses. Please try again.');
     }
   };
 
@@ -420,6 +446,74 @@ export default function CustomerDashboard() {
     }
     // Address has no coordinates: ask the user to place it on the map.
     setAddressMapTarget(addr);
+  };
+
+  /** Find a saved address at the same point as a picked location. */
+  const findAddressAtLocation = (loc) => addresses.find((a) => sameSpot(a, loc));
+
+  /**
+   * Make sure the booking has a saved address for this location.
+   * Uses an existing address at the same point, otherwise saves the picked
+   * location as a new address so `addressId` can be sent with the booking.
+   */
+  const ensureAddressForLocation = async (loc) => {
+    if (!loc) return null;
+    const latitude = Number(loc.latitude);
+    const longitude = Number(loc.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    const existing = findAddressAtLocation(loc);
+    if (existing) {
+      selectAddress(existing);
+      return existing;
+    }
+    try {
+      const { data } = await fetchWithAuth('/addresses', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...addressFromLocation(loc),
+          isDefault: addresses.length === 0,
+          latitude,
+          longitude
+        })
+      });
+      if (!data.success) {
+        setBookingError(data.message || 'Could not save this location as an address. Please add an address.');
+        return null;
+      }
+      const saved = data.data;
+      setAddresses((prev) => [...prev, saved]);
+      setSelectedAddress(String(saved.id));
+      setConfirmedLocation({
+        latitude,
+        longitude,
+        addressId: saved.id,
+        name: addressLabel(saved) || loc.name || 'Selected location',
+        formattedAddress: loc.formattedAddress || [addressLabel(saved), addressDetails(saved)].filter(Boolean).join(', ')
+      });
+      return saved;
+    } catch (err) {
+      setBookingError(err.message || 'Could not save this location as an address.');
+      return null;
+    }
+  };
+
+  /** Use a location picked in the booking location dialog. */
+  const applyBookingLocation = async (loc) => {
+    if (!loc) return;
+    setBookingError('');
+    const latitude = Number(loc.latitude);
+    const longitude = Number(loc.longitude);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+      setBookingError('That address has no map location. Please choose it on the map.');
+      return;
+    }
+    setConfirmedLocation({
+      latitude,
+      longitude,
+      name: loc.name || 'Selected location',
+      formattedAddress: loc.formattedAddress || ''
+    });
+    await ensureAddressForLocation(loc);
   };
 
   /** Save a pin for a saved address that had no coordinates. */
@@ -668,7 +762,7 @@ export default function CustomerDashboard() {
     else if (id === 'book') openBookingModal();
   };
 
-  const goNext = () => {
+  const goNext = async () => {
     setBookingError('');
     if (bookingStep === 0 && !selectedCategory) {
       setBookingError('Please select a service category.');
@@ -676,12 +770,19 @@ export default function CustomerDashboard() {
     }
     if (bookingStep === 1) {
       if (!selectedAddress) {
-        setBookingError('Please select or add a service address.');
-        return;
-      }
-      if (!resolveLocation()) {
-        setBookingError('This address has no map location yet. Tap "Set on map" to place the pin.');
-        return;
+        // A location picked on the map is not a saved address yet: save it now.
+        if (!hasCoordinates(confirmedLocation)) {
+          setBookingError('Please select or add a service address.');
+          return;
+        }
+        const saved = await ensureAddressForLocation(confirmedLocation);
+        if (!saved) return;
+      } else {
+        const picked = addresses.find((a) => String(a.id) === String(selectedAddress));
+        if (!hasCoordinates(picked)) {
+          setBookingError('This address has no map location yet. Tap "Set on map" to place the pin.');
+          return;
+        }
       }
     }
     if (bookingStep === 2 && bookingType === 'scheduled' && !scheduledDate) {
@@ -1078,7 +1179,7 @@ export default function CustomerDashboard() {
               <div>
                 <div className="form-group">
                   <label className="form-label">Where should the professional come?</label>
-                  {addresses.length === 0 ? (
+                  {addresses.length === 0 && !hasCoordinates(confirmedLocation) ? (
                     <div className="empty-state" style={{ padding: '1.25rem' }}>
                       <div className="empty-icon"><MapPin size={20} /></div>
                       <h4>No saved addresses yet</h4>
@@ -1138,6 +1239,26 @@ export default function CustomerDashboard() {
                           </div>
                         )
                       })}
+                      {hasCoordinates(confirmedLocation) && !addresses.some((a) => String(a.id) === String(selectedAddress)) && (
+                        <div className="address-card address-card-selected">
+                          <span className="address-radio address-radio-on" aria-hidden="true">
+                            <span className="address-radio-dot" />
+                          </span>
+                          <div className="address-card-body">
+                            <div className="address-card-title">
+                              <Locate size={14} />
+                              <span>{confirmedLocation.name || 'Current location'}</span>
+                              <span className="address-default-tag">Selected</span>
+                            </div>
+                            {confirmedLocation.formattedAddress && (
+                              <div className="address-card-text">{confirmedLocation.formattedAddress}</div>
+                            )}
+                            <div className="address-card-ok">
+                              <CheckCircle2 size={13} /> Location confirmed — saved when you continue
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1574,13 +1695,13 @@ export default function CustomerDashboard() {
         open={bookingLocationModalOpen}
         onClose={() => setBookingLocationModalOpen(false)}
         onSelect={(loc) => {
+          setBookingLocationModalOpen(false)
           if (loc) {
             setCustomerLocation(loc)
-            setConfirmedLocation({ latitude: loc.latitude, longitude: loc.longitude })
             saveStoredLocation(loc)
             window.dispatchEvent(new CustomEvent('fixmate-location-changed', { detail: loc }))
+            applyBookingLocation(loc)
           }
-          setBookingLocationModalOpen(false)
         }}
         currentLocation={customerLocation}
         addresses={addresses}

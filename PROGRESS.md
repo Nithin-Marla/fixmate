@@ -1,7 +1,7 @@
 # FixMate — progress
 
 Branch: `feature/fixmate-professional-upgrade`
-Last update: 14 Dec 2026
+Last update: 14 Dec 2026 (location step fix 1b)
 
 This file tracks the work for the professional upgrade. It lists what is done,
 what is still open, the external dependencies, and the test results, so the work
@@ -39,6 +39,32 @@ Changes in `fixmate-frontend/src/pages/CustomerDashboard.jsx`:
   joined with commas and spaces (no more `1234Hyderabad`).
 
 New styles: `fixmate-frontend/src/pages/AddressCards.css`.
+
+### 1b. Picked location did not become a service address — FIXED
+
+Reported: with no saved addresses, the customer picked a location, but the
+Location step still showed "No saved addresses yet", and **Continue** said
+*"Please select or add a service address."*
+
+Root cause: the booking location dialog only set `confirmedLocation`. The booking
+needs `addressId`, and `selectedAddress` stayed empty, so nothing was selected
+and Continue failed.
+
+Changes in `CustomerDashboard.jsx`:
+- `ensureAddressForLocation(loc)` reuses a saved address at the same point
+  (`sameSpot`, about 60 m) or saves the picked point with `POST /addresses`,
+  then selects it. It becomes the default when the customer has no address.
+- The booking location dialog now calls `applyBookingLocation(loc)`, which sets
+  the confirmed location and then ensures the address.
+- Continue on the Location step also saves a picked location before it moves on.
+- The step shows a selected "Current location" card when a point is confirmed
+  but no saved address is selected, so the choice is always visible.
+- A failed `/addresses` load clears the list and shows an error instead of
+  silently showing "No saved addresses yet".
+
+Verified in the browser (new customer with 0 addresses): search "Gachibowli,
+Hyderabad" in the booking location dialog → `POST /addresses` 200 → card shows
+"Location confirmed" → Continue goes to Schedule with no error.
 
 ### 2. Address API contract bug — FIXED
 
